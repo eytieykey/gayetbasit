@@ -36,7 +36,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname !== "/api/instagram") return env.ASSETS.fetch(request);
     const cache = caches.default;
-    const key = new Request(url.origin + "/api/instagram?p=" + encodeURIComponent(env.PINNED_IDS || ""));
+    const key = new Request(url.origin + "/api/instagram?v=2&p=" + encodeURIComponent(env.PINNED_IDS || ""));
     const hit = await cache.match(key);
     if (hit) return hit;
     try {
