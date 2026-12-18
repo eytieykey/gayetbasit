@@ -1,5 +1,14 @@
 {
   "name": "gayetbasit",
+  "main": "src/worker.js",
   "compatibility_date": "2026-12-18",
-  "assets": { "directory": "./public" }
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": {
+    "IG_USER_ID": "17841409864633438",
+    "PINNED_IDS": ""
+  }
 }
