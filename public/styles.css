@@ -46,3 +46,7 @@ footer .s-cream{background:var(--cream);color:var(--ink)}footer .s-ink{backgroun
 footer p{margin-top:1rem;font-size:.9rem;opacity:.8}
 @media(max-width:560px){.s.in{margin-left:.4em}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important}}
+nav a[aria-current=page]{background:var(--ink);color:var(--cream);padding:.1em .6em;transform:rotate(-1deg)}
+.hero.small{min-height:auto;padding-bottom:2rem}
+.c4{background:var(--mustard);color:var(--ink)}
+.more{margin:2rem 0 1rem}
