@@ -12,7 +12,12 @@ async function loadFeed(env) {
   const { data = [] } = await res.json();
   const pinned = (env.PINNED_IDS || "").split(",").map((s) => s.trim()).filter(Boolean);
   const byId = new Map(data.map((m) => [m.id, m]));
-  const head = pinned.map((id) => byId.get(id)).filter(Boolean);
+  // Sabitlenen gönderiler eski olabilir; listede yoksa tek tek çek.
+  const head = (await Promise.all(pinned.map(async (id) => {
+    if (byId.has(id)) return byId.get(id);
+    const r = await fetch(`${API}/${id}?fields=${FIELDS}&access_token=${encodeURIComponent(env.IG_TOKEN)}`);
+    return r.ok ? r.json() : null;
+  }))).filter(Boolean);
   const rest = data.filter((m) => !pinned.includes(m.id));
   return [...head, ...rest]
     .map((m) => ({
