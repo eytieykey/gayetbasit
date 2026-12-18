@@ -5,7 +5,8 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*"],
+    "not_found_handling": "404-page"
   },
   "vars": {
     "IG_USER_ID": "17841409864633438",
