@@ -307,7 +307,43 @@
       "YouTube Shorts": "YouTube Shorts",
       "Threads": "Threads",
       "LinkedIn": "LinkedIn",
-      "Pinterest": "Pinterest"
+      "Pinterest": "Pinterest",
+      "Üretim arşivi": "Production archive",
+      "Üretimler": "Productions",
+      "+ Üretim ekle": "+ Add production",
+      "Önizleme görseli linki": "Preview image link",
+      "Üretim linki": "Production link",
+      "Kaldır": "Remove",
+      "{n} üretim": "{n} productions",
+      "Higgsfield ve Magnific üretimlerinin linkleri. Üretimi panel yapmaz, kredi harcamaz; burada sadece linkler ve önizlemeler durur.": "Links to Higgsfield and Magnific productions. The panel doesn't produce anything or spend credits; it only keeps links and previews here.",
+      "Henüz üretim eklenmedi. Gönderi kartında \"Üretimler\" bölümünden ekleyebilirsin.": "No productions yet. You can add them in the \"Productions\" section of a post card.",
+      "Gönderisiz": "No post",
+      "Claude'a not": "Note to Claude",
+      "Claude'a notlar": "Notes to Claude",
+      "Plan, revize ya da soru yaz. Köprü kurulduktan sonra Claude bu notları okuyup yanıtını buraya bırakır.": "Write a plan, revision or question. Once the bridge is set up, Claude reads these notes and leaves its answer here.",
+      "Notun": "Your note",
+      "İlgili gönderi (isteğe bağlı)": "Related post (optional)",
+      "Notu kaydet": "Save note",
+      "Not boş olamaz": "The note can't be empty",
+      "Yeni": "New",
+      "Okundu": "Read",
+      "Yapıldı": "Done",
+      "Claude'un yanıtı": "Claude's answer",
+      "Yapıldı işaretle": "Mark as done",
+      "Henüz not yok.": "No notes yet.",
+      "Instagram DM'leri": "Instagram DMs",
+      "Gelen DM ve yorumlar. Panel hiçbir mesajı kendisi göndermez; yanıt taslağını burada yazıp Instagram'dan sen gönderirsin.": "Incoming DMs and comments. The panel never sends a message itself; you write a reply draft here and send it yourself from Instagram.",
+      "Henüz mesaj yok. Instagram bağlantısı kurulunca yeni DM ve yorumlar burada görünür.": "No messages yet. Once Instagram is connected, new DMs and comments show up here.",
+      "DM": "DM",
+      "Yorum": "Comment",
+      "Giden": "Sent",
+      "Okundu işaretle": "Mark as read",
+      "Yanıt taslağı": "Reply draft",
+      "Taslağı kaydet": "Save draft",
+      "Taslağı kopyala": "Copy draft",
+      "Eşleşen yorum kelimesi: {kw}. Önerilen link: {link}": "Matching comment keyword: {kw}. Suggested link: {link}",
+      "Ek: {t}": "Attachment: {t}",
+      "Tümünü okundu yap": "Mark all as read"
   };
   const T = (s, v) => {
     let o = LANG === "en" && EN[s] !== undefined ? EN[s] : s;
@@ -398,16 +434,16 @@
       ${opts.thumb ? coverHtml(p, "thumb") : ""}
       <span class="pt">${esc(d.title || T("Adsız gönderi"))}</span>
       <span class="meta">${d.time ? `<b>${esc(d.time)}</b>` : ""}<span>${esc(label(FORMATS, d.format))}</span>${d.series ? `<span>· ${esc(d.series)}</span>` : ""}</span>
-      <span class="meta"><span class="chip st-${esc(d.stage)}">${esc(label(STAGES, d.stage))}</span>${late}${appr}</span>
+      <span class="meta"><span class="chip st-${esc(d.stage)}">${esc(label(STAGES, d.stage))}</span>${late}${appr}${(d.productions || []).length ? `<span class="chip">${T("{n} üretim", { n: d.productions.length })}</span>` : ""}</span>
     </button>`;
   }
 
   // ---------- Menü ----------
   const ROUTES = [
     ["Günlük", null],
-    ["", "Ana sayfa"], ["takvim", "Takvim"], ["uretim", "Üretim"], ["metinler", "Metinler"], ["platformlar", "Platformlar"], ["feed", "Feed önizleme"],
+    ["", "Ana sayfa"], ["dm", "Instagram DM'leri"], ["claude", "Claude'a not"], ["takvim", "Takvim"], ["uretim", "Üretim"], ["metinler", "Metinler"], ["platformlar", "Platformlar"], ["feed", "Feed önizleme"],
     ["Plan", null],
-    ["aylik", "Aylık plan"], ["strateji", "Strateji"], ["lead", "Lead magnet"], ["fikir", "Fikir masası"],
+    ["aylik", "Aylık plan"], ["strateji", "Strateji"], ["lead", "Lead magnet"], ["fikir", "Fikir masası"], ["uretimler", "Üretim arşivi"],
     ["Diğer", null],
     ["bildirimler", "Bildirimler"], ["kutuphane", "Kütüphane"], ["baglantilar", "Bağlantılar"], ["nasil", "Nasıl çalışır"], ["ayarlar", "Ayarlar"],
   ];
@@ -424,11 +460,13 @@
     }
     return out;
   }
+  const unreadDm = () => list("dm").filter((m) => !m.data.read && !m.data.outgoing).length;
+  const openNotes = () => list("cnote").filter((m) => m.data.reply && m.data.status !== "yapildi").length;
   function renderMenu(active) {
     const n = alerts().filter((a) => a.level === "warn").length;
     $("#menu").innerHTML = ROUTES.map(([k, t]) => t === null
       ? `<div class="grp">${esc(T(k))}</div>`
-      : `<a href="#/${k}" ${k === active ? 'aria-current="page"' : ""}><span>${esc(T(t))}</span>${k === "bildirimler" && n ? `<span class="count">${n}</span>` : ""}</a>`).join("");
+      : `<a href="#/${k}" ${k === active ? 'aria-current="page"' : ""}><span>${esc(T(t))}</span>${k === "bildirimler" && n ? `<span class="count">${n}</span>` : ""}${k === "dm" && unreadDm() ? `<span class="count">${unreadDm()}</span>` : ""}${k === "claude" && openNotes() ? `<span class="count">${openNotes()}</span>` : ""}</a>`).join("");
   }
 
   // ---------- Görünümler ----------
@@ -597,6 +635,74 @@
       <div class="list">${items.map((i) => `<div class="item"><div><h3>${safeUrl(i.data.url) ? `<a href="${esc(safeUrl(i.data.url))}" target="_blank" rel="noopener">${esc(i.data.name || i.data.url)}</a>` : esc(i.data.name || T("Adsız"))}</h3>${i.data.note ? `<p class="muted small">${esc(i.data.note)}</p>` : ""}</div><div class="acts"><button class="btn sm ghost" data-edit="${esc(i.id)}">${T("Düzenle")}</button></div></div>`).join("") || `<div class="empty">${T("Henüz bağlantı yok.")}</div>`}</div>`;
   };
 
+  const TOOLS = [["higgsfield", "Higgsfield"], ["magnific", "Magnific"], ["diger", "Diğer"]];
+  function prodRow(x) {
+    return `<div class="prod box" style="padding:.5rem;display:grid;grid-template-columns:minmax(0,9rem) minmax(0,1fr) auto;gap:.4rem;align-items:center">
+      <select data-pr="tool" aria-label="${T("Üretimler")}">${TOOLS.map(([k, l]) => `<option value="${k}" ${x.tool === k ? "selected" : ""}>${esc(T(l))}</option>`).join("")}</select>
+      <input type="url" data-pr="url" value="${esc(x.url || "")}" placeholder="${T("Üretim linki")}">
+      <button type="button" class="btn sm ghost" data-prdel aria-label="${T("Kaldır")}">×</button>
+      <input type="url" data-pr="preview" value="${esc(x.preview || "")}" placeholder="${T("Önizleme görseli linki")}" style="grid-column:1/3">
+      <input type="text" data-pr="note" value="${esc(x.note || "")}" placeholder="${T("Not")}" style="grid-column:1/-1">
+    </div>`;
+  }
+
+  views.uretimler = () => {
+    const f = state.toolFilter || "";
+    const rows = [];
+    for (const p of posts()) for (const x of p.data.productions || []) rows.push({ p, x });
+    const shown = rows.filter((r) => !f || r.x.tool === f).reverse();
+    return `<p class="muted small">${T("Higgsfield ve Magnific üretimlerinin linkleri. Üretimi panel yapmaz, kredi harcamaz; burada sadece linkler ve önizlemeler durur.")}</p>
+      <div class="filters"><button data-tf="" aria-pressed="${!f}">${T("Tümü")}</button>${TOOLS.map(([k, l]) => `<button data-tf="${k}" aria-pressed="${f === k}">${esc(T(l))}</button>`).join("")}</div>
+      <div class="grid g4">${shown.map(({ p, x }) => `<div class="box grid" style="gap:.35rem;padding:.6rem">
+        <div class="cover t-${esc(p.data.type || "diger")}">${safeUrl(x.preview) ? `<img src="${esc(safeUrl(x.preview))}" alt="" loading="lazy" referrerpolicy="no-referrer">` : esc(label(TOOLS, x.tool))}</div>
+        <div class="row"><span class="chip">${esc(label(TOOLS, x.tool))}</span></div>
+        <a href="#/uretimler" data-open="${esc(p.id)}" class="small"><b>${esc(p.data.title || T("Adsız gönderi"))}</b></a>
+        ${x.note ? `<p class="small">${esc(x.note)}</p>` : ""}
+        ${safeUrl(x.url) ? `<a class="btn sm" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener">${T("Aç")}</a>` : ""}
+      </div>`).join("") || `<div class="empty" style="grid-column:1/-1">${T("Henüz üretim eklenmedi. Gönderi kartında \"Üretimler\" bölümünden ekleyebilirsin.")}</div>`}</div>`;
+  };
+
+  const NOTE_ST = [["yeni", "Yeni"], ["okundu", "Okundu"], ["yapildi", "Yapıldı"]];
+  views.claude = () => {
+    const notes = list("cnote").sort((a, b) => (b.data.created || 0) - (a.data.created || 0));
+    return `<div class="box grid" style="gap:.6rem"><h2 class="sec">${T("Claude'a notlar")}</h2>
+        <p class="muted small">${T("Plan, revize ya da soru yaz. Köprü kurulduktan sonra Claude bu notları okuyup yanıtını buraya bırakır.")}</p>
+        <label class="f">${T("Notun")}<textarea id="cnoteText"></textarea></label>
+        <label class="f">${T("İlgili gönderi (isteğe bağlı)")}<select id="cnotePost"><option value="">-</option>${posts().map((p) => `<option value="${esc(p.id)}">${esc((p.data.date ? niceDate(p.data.date) + " · " : "") + (p.data.title || T("Adsız gönderi")))}</option>`).join("")}</select></label>
+        <div><button class="btn" id="cnoteSave">${T("Notu kaydet")}</button></div></div>
+      <div class="list">${notes.map((n) => {
+        const d = n.data; const post = d.postId ? get(d.postId) : null;
+        return `<div class="item"><div style="flex:1;min-width:0" class="grid">
+          <div class="row"><span class="chip ${d.status === "yeni" ? "warn" : d.status === "yapildi" ? "ok" : ""}">${esc(label(NOTE_ST, d.status || "yeni"))}</span><span class="muted small">${esc(new Date(d.created || n.updated).toLocaleString(LANG === "en" ? "en-US" : "tr-TR"))}</span>${post ? `<a class="small" href="#/claude" data-open="${esc(post.id)}">${esc(post.data.title || T("Adsız gönderi"))}</a>` : ""}</div>
+          <p style="white-space:pre-wrap">${esc(d.text)}</p>
+          ${d.reply ? `<div class="caption"><b>${T("Claude'un yanıtı")}:</b>\n${esc(d.reply)}</div>` : ""}
+        </div><div class="acts" style="flex-direction:column">${d.status !== "yapildi" ? `<button class="btn sm ghost" data-cnote-done="${esc(n.id)}">${T("Yapıldı işaretle")}</button>` : ""}<button class="btn sm ghost" data-cnote-del="${esc(n.id)}">${T("Sil")}</button></div></div>`;
+      }).join("") || `<div class="empty">${T("Henüz not yok.")}</div>`}</div>`;
+  };
+
+  function leadFor(text) {
+    const t = String(text || "").toLowerCase();
+    for (const l of list("lead")) { const kw = String(l.data.keyword || "").trim().toLowerCase(); if (kw && t.includes(kw)) return l; }
+    for (const p of posts()) { const kw = String(p.data.keyword || "").trim().toLowerCase(); if (kw && t.includes(kw) && p.data.dmLink) return { data: { keyword: p.data.keyword, link: p.data.dmLink } }; }
+    return null;
+  }
+  views.dm = () => {
+    const msgs = list("dm").sort((a, b) => (b.data.time || 0) - (a.data.time || 0));
+    return `<div class="row"><p class="muted small" style="flex:1">${T("Gelen DM ve yorumlar. Panel hiçbir mesajı kendisi göndermez; yanıt taslağını burada yazıp Instagram'dan sen gönderirsin.")}</p>${unreadDm() ? `<button class="btn sm ghost" id="dmAllRead">${T("Tümünü okundu yap")}</button>` : ""}</div>
+      <div class="list">${msgs.map((m) => {
+        const d = m.data; const lead = d.outgoing ? null : leadFor(d.text);
+        const who = d.username ? "@" + d.username : (d.senderId ? "#" + d.senderId.slice(-6) : "?");
+        return `<div class="item" style="${!d.read && !d.outgoing ? "border-left:5px solid var(--orange)" : ""}"><div style="flex:1;min-width:0" class="grid">
+          <div class="row"><span class="chip">${d.outgoing ? T("Giden") : d.source === "comment" ? T("Yorum") : T("DM")}</span><b>${esc(who)}</b><span class="muted small">${esc(new Date(d.time || m.updated).toLocaleString(LANG === "en" ? "en-US" : "tr-TR"))}</span></div>
+          ${d.text ? `<p style="white-space:pre-wrap">${esc(d.text)}</p>` : ""}
+          ${(d.attachments || []).map((a) => `<p class="muted small">${T("Ek: {t}", { t: a.type })}</p>`).join("")}
+          ${lead ? `<p class="small"><span class="chip ok">${T("Eşleşen yorum kelimesi: {kw}. Önerilen link: {link}", { kw: esc(lead.data.keyword || ""), link: esc(lead.data.link || "-") })}</span></p>` : ""}
+          ${d.outgoing ? "" : `<label class="f">${T("Yanıt taslağı")}<textarea data-dm-draft="${esc(m.id)}">${esc(d.draft || "")}</textarea></label>
+          <div class="row"><button class="btn sm ghost" data-dm-copy="${esc(m.id)}">${T("Taslağı kopyala")}</button></div>`}
+        </div><div class="acts">${!d.read && !d.outgoing ? `<button class="btn sm ghost" data-dm-read="${esc(m.id)}">${T("Okundu işaretle")}</button>` : ""}</div></div>`;
+      }).join("") || `<div class="empty">${T("Henüz mesaj yok. Instagram bağlantısı kurulunca yeni DM ve yorumlar burada görünür.")}</div>`}</div>`;
+  };
+
   views.nasil = () => `<div class="box help grid" style="gap:1rem">
     <div><h2 class="sec">${T("Gönderinin yolu")}</h2><ol>
       <li><b>${T("Fikir")}:</b> ${T("Fikir masasına at ya da doğrudan \"+ Gönderi\" ile aç.")}</li>
@@ -691,6 +797,7 @@
         <label class="f">${T("Kapak metni")}<input type="text" name="coverText" value="${esc(d.coverText || "")}"></label>
         <div class="row"><label class="btn sm ghost" style="cursor:pointer">${T("Kapak görseli yükle")}<input type="file" id="coverFile" accept="image/*" hidden></label>${coverImg ? `<button type="button" class="btn sm ghost" id="coverDel">${T("Görseli kaldır")}</button>` : ""}<span class="muted small">${T("Telefonda küçük önizleme için. Asıl dosya Drive'da kalsın.")}</span></div>
       </div></div>
+      <div class="grid" style="gap:.4rem"><span class="small" style="font-weight:600">${T("Üretimler")}</span><div id="prods" class="grid" style="gap:.4rem">${(d.productions || []).map(prodRow).join("")}</div><div><button type="button" class="btn sm ghost" id="prodAdd">${T("+ Üretim ekle")}</button></div></div>
       <div class="form">
         <label class="f wide">${T("Caption")}<textarea name="caption" style="min-height:150px">${esc(d.caption || "")}</textarea></label>
         ${f("keyword", "Yorum kelimesi", "text")}${f("automation", "DM otomasyonu", "select", AUTOMATION)}
@@ -708,8 +815,11 @@
       const out = { ...d, stage, coverImg };
       for (const el of $$("#pform [name]")) out[el.name] = el.type === "checkbox" ? el.checked : el.value.trim();
       out.platforms = {}; for (const el of $$("#pform [data-pl]")) out.platforms[el.dataset.pl] = el.checked;
+      out.productions = $$("#prods .prod").map((r) => ({ tool: $("[data-pr=tool]", r).value, url: $("[data-pr=url]", r).value.trim(), preview: $("[data-pr=preview]", r).value.trim(), note: $("[data-pr=note]", r).value.trim() })).filter((x) => x.url || x.preview || x.note);
       return out;
     };
+    $("#prodAdd").onclick = () => $("#prods").insertAdjacentHTML("beforeend", prodRow({ tool: "higgsfield" }));
+    $("#prods").addEventListener("click", (ev) => { const b = ev.target.closest("[data-prdel]"); if (b) b.closest(".prod").remove(); });
     $("#pcancel").onclick = closeModal;
     $("#pcopy").onclick = () => copy($("#pform [name=caption]").value);
     $("#psave").onclick = async () => { if (await save(pid, "post", collect())) { closeModal(); render(); } };
@@ -779,6 +889,8 @@
     if (t.matches("[data-plat]")) {
       const p = get(t.dataset.plat); if (!p) return;
       await save(p.id, "post", { ...p.data, platforms: { ...(p.data.platforms || {}), [t.dataset.k]: t.checked } });
+    } else if (t.matches("[data-dm-draft]")) {
+      const m = get(t.dataset.dmDraft); if (m) await save(m.id, "dm", { ...m.data, draft: t.value, read: true });
     } else if (t.matches("[data-note]")) {
       await save(t.dataset.note, "note", { title: t.dataset.title, body: t.value });
     } else if (t.matches("[data-month-field]")) {
@@ -794,6 +906,21 @@
       } catch (err) { toast(err.message || T("Dosya okunamadı")); }
       t.value = "";
     }
+  });
+
+  document.addEventListener("click", async (e) => {
+    const t = e.target.closest("[data-tf],#cnoteSave,[data-cnote-done],[data-cnote-del],[data-dm-read],[data-dm-copy],#dmAllRead");
+    if (!t) return;
+    if (t.dataset.tf !== undefined) { state.toolFilter = t.dataset.tf; render(); }
+    else if (t.id === "cnoteSave") {
+      const text = $("#cnoteText").value.trim();
+      if (!text) return toast(T("Not boş olamaz"));
+      if (await save(uid("cnote"), "cnote", { text, postId: $("#cnotePost").value || "", status: "yeni", created: Date.now() })) render();
+    } else if (t.dataset.cnoteDone) { const n = get(t.dataset.cnoteDone); if (n && await save(n.id, "cnote", { ...n.data, status: "yapildi" })) render(); }
+    else if (t.dataset.cnoteDel) { if (confirm(T("Silinsin mi? Bu geri alınamaz.")) && await remove(t.dataset.cnoteDel)) render(); }
+    else if (t.dataset.dmRead) { const m = get(t.dataset.dmRead); if (m && await save(m.id, "dm", { ...m.data, read: true })) render(); }
+    else if (t.dataset.dmCopy) copy(get(t.dataset.dmCopy)?.data?.draft);
+    else if (t.id === "dmAllRead") { for (const m of list("dm").filter((x) => !x.data.read && !x.data.outgoing)) await save(m.id, "dm", { ...m.data, read: true }); render(); }
   });
 
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#modal").hidden) closeModal(); });

@@ -2,7 +2,7 @@
 // Kayıtlar "items" tablosunda (tür + JSON), kapak görselleri "images" tablosunda tutulur.
 import { DurableObject } from "cloudflare:workers";
 
-const KINDS = new Set(["post", "idea", "lib", "link", "lead", "note", "month", "settings"]);
+const KINDS = new Set(["post", "idea", "lib", "link", "lead", "note", "month", "settings", "cnote", "dm"]);
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_JSON = 200 * 1024;
 const MAX_IMG = 1536 * 1024;
@@ -84,6 +84,21 @@ export class PanelStore extends DurableObject {
           this.sql.exec("DELETE FROM images WHERE id = ?", id);
           return json({ id, deleted: true });
         }
+      }
+
+      // Instagram'dan gelen DM ve yorumlar (sadece Worker'ın webhook'u yazar).
+      if (section === "inbox" && request.method === "POST") {
+        const body = await request.json();
+        let added = 0;
+        for (const ev of Array.isArray(body.events) ? body.events : []) {
+          const id = String(ev.id || "");
+          if (!ID_RE.test(id)) continue;
+          const exists = this.sql.exec("SELECT 1 FROM items WHERE id = ?", id).toArray().length;
+          if (exists) continue;
+          this.putItem(id, "dm", { ...ev.data, read: false });
+          added++;
+        }
+        return json({ added });
       }
 
       if (section === "export" && request.method === "GET") {

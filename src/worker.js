@@ -13,6 +13,7 @@
 //   ana sitede /panel ve /api/panel adresleri yoktur (404).
 import { PanelStore } from "./panel-store.js";
 import { checkAccess } from "./access.js";
+import { metaWebhook } from "./meta.js";
 
 export { PanelStore };
 
@@ -148,6 +149,7 @@ export default {
     // Ana sitede panel yok: bu adresler sıradan bir olmayan sayfa gibi 404 döner.
     if (isPanelPath(p)) return notFound(request, env, url);
     if (p === "/api/instagram") return instagram(request, env, ctx);
+    if (p === "/api/meta/webhook") return metaWebhook(request, env);
     return env.ASSETS.fetch(request);
   },
 };
