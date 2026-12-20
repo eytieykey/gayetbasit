@@ -11,10 +11,12 @@
   "durable_objects": {
     "bindings": [{ "name": "PANEL", "class_name": "PanelStore" }]
   },
+  "triggers": { "crons": ["*/10 * * * *"] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PanelStore"] }],
   "vars": {
     "IG_USER_ID": "17841409864633438",
     "PINNED_IDS": "18071631446528161,18152185837543410,18110844034975887",
-    "PANEL_HOST": "panel.gayetbasit.com"
+    "PANEL_HOST": "panel.gayetbasit.com",
+    "BRIDGE_REPO": "eytieykey/gayetbasit-panel-veri"
   }
 }

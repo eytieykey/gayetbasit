@@ -1,0 +1,151 @@
+// Claude köprüsü: panel ile özel GitHub deposu arasında eşitleme.
+// Anahtarı Claude tutmaz. Panel depoya kendi gizli anahtarıyla yazar,
+// Claude depoyu kendi GitHub erişimiyle okur ve claude/gelen/ klasörüne dosya bırakır.
+//
+// Gizli anahtar (Cloudflare > Settings > Variables and secrets, Atakan girer):
+//   GITHUB_TOKEN : sadece köprü deposuna "Contents: Read and write" izni olan anahtar
+// Değişken: BRIDGE_REPO = "kullanici/depo"
+
+const KINDS_EDITABLE = new Set(["post", "idea", "lib", "link", "lead", "note", "month"]);
+const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const MAX_FILES = 25;
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+const b64encode = (str) => { const bytes = enc.encode(str); let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(bin); };
+const b64decode = (b64) => { const bin = atob(String(b64).replace(/\s/g, "")); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return dec.decode(out); };
+
+function gh(env) {
+  const base = `https://api.github.com/repos/${env.BRIDGE_REPO}/contents/`;
+  const headers = {
+    authorization: `Bearer ${env.GITHUB_TOKEN}`,
+    accept: "application/vnd.github+json",
+    "user-agent": "gayetbasit-panel",
+    "x-github-api-version": "2022-11-28",
+  };
+  const path = (p) => base + p.split("/").map(encodeURIComponent).join("/");
+  return {
+    async get(p) {
+      const r = await fetch(path(p), { headers });
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error(`GitHub GET ${p} ${r.status}`);
+      return r.json();
+    },
+    async put(p, text, message, sha) {
+      const r = await fetch(path(p), { method: "PUT", headers, body: JSON.stringify({ message, content: b64encode(text), ...(sha ? { sha } : {}) }) });
+      if (!r.ok) throw new Error(`GitHub PUT ${p} ${r.status}`);
+    },
+    async del(p, message, sha) {
+      const r = await fetch(path(p), { method: "DELETE", headers, body: JSON.stringify({ message, sha }) });
+      if (!r.ok && r.status !== 404) throw new Error(`GitHub DELETE ${p} ${r.status}`);
+    },
+  };
+}
+
+async function writeIfChanged(api, path, text, message) {
+  const cur = await api.get(path);
+  if (cur && cur.content && b64decode(cur.content) === text) return false;
+  await api.put(path, text, message, cur?.sha);
+  return true;
+}
+
+function summary(items) {
+  const by = (k) => items.filter((i) => i.kind === k);
+  const fmt = (t) => new Date(t).toISOString().replace("T", " ").slice(0, 16) + " UTC";
+  const today = new Date().toISOString().slice(0, 10);
+  const week = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+  const dms = by("dm").filter((m) => !m.data.read && !m.data.outgoing).sort((a, b) => (b.data.time || 0) - (a.data.time || 0));
+  const notes = by("cnote").filter((n) => n.data.status === "yeni" && n.data.from !== "claude").sort((a, b) => (a.data.created || 0) - (b.data.created || 0));
+  const upcoming = by("post").filter((p) => p.data.date && p.data.date >= today && p.data.date <= week).sort((a, b) => (a.data.date + (a.data.time || "")).localeCompare(b.data.date + (b.data.time || "")));
+  const waiting = by("post").filter((p) => p.data.approval);
+  const one = (s) => String(s || "").replace(/\s+/g, " ").slice(0, 280);
+  const lines = [
+    "# Panel özeti",
+    "",
+    "Bu dosyayı panel kendisi yazar. Elle değiştirme; değişiklikleri claude/gelen/ klasörüne bırak (README.md).",
+    "",
+    `## Okunmamış DM ve yorumlar (${dms.length})`,
+    ...dms.slice(0, 30).map((m) => `- ${m.id} · ${m.data.source === "comment" ? "yorum" : "DM"} · ${m.data.username ? "@" + m.data.username : "#" + String(m.data.senderId || "").slice(-6)} · ${fmt(m.data.time || m.updated)}: ${one(m.data.text)}`),
+    "",
+    `## Claude'a yeni notlar (${notes.length})`,
+    ...notes.map((n) => `- ${n.id}${n.data.postId ? " (gönderi " + n.data.postId + ")" : ""}: ${one(n.data.text)}`),
+    "",
+    `## Önümüzdeki 7 gün (${upcoming.length})`,
+    ...upcoming.map((p) => `- ${p.id} · ${p.data.date} ${p.data.time || ""} · ${p.data.stage || ""} · ${one(p.data.title)}`),
+    "",
+    `## Onay bekleyen gönderiler (${waiting.length})`,
+    ...waiting.map((p) => `- ${p.id} · ${p.data.date || "tarihsiz"} · ${one(p.data.title)}`),
+    "",
+  ];
+  return lines.join("\n");
+}
+
+// claude/gelen/ içindeki bir dosyayı panel kaydına çevirir. Gönderi ve diğer içerik
+// değişiklikleri doğrudan uygulanmaz, "Claude'dan gelenler" listesine öneri olarak düşer.
+function toActions(obj, items) {
+  const list = Array.isArray(obj) ? obj : [obj];
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const out = [];
+  for (const a of list.slice(0, 50)) {
+    if (!a || typeof a !== "object") continue;
+    const text = (v, n) => String(v ?? "").slice(0, n);
+    if (a.type === "note-reply" && ID_RE.test(String(a.noteId)) && byId.get(a.noteId)?.kind === "cnote") {
+      const n = byId.get(a.noteId);
+      out.push({ id: n.id, kind: "cnote", data: { ...n.data, reply: text(a.reply, 8000), status: n.data.status === "yapildi" ? "yapildi" : "okundu", repliedAt: Date.now() } });
+    } else if (a.type === "message") {
+      out.push({ id: "cnote_c" + crypto.randomUUID().replace(/-/g, "").slice(0, 15), kind: "cnote", data: { from: "claude", text: text(a.text, 8000), postId: ID_RE.test(String(a.postId || "")) ? a.postId : "", status: "yeni", created: Date.now() } });
+    } else if (a.type === "dm-draft" && ID_RE.test(String(a.dmId)) && byId.get(a.dmId)?.kind === "dm") {
+      const m = byId.get(a.dmId);
+      out.push({ id: m.id, kind: "dm", data: { ...m.data, suggested: text(a.draft, 2000) } });
+    } else if (a.type === "upsert" && KINDS_EDITABLE.has(a.kind) && a.data && typeof a.data === "object") {
+      const target = ID_RE.test(String(a.id || "")) ? a.id : "";
+      const size = JSON.stringify(a.data).length;
+      if (size > 100000) continue;
+      out.push({ id: "prop_" + crypto.randomUUID().replace(/-/g, "").slice(0, 16), kind: "proposal", data: { kind: a.kind, targetId: target, data: a.data, summary: text(a.summary, 500), status: "bekliyor", created: Date.now() } });
+    }
+  }
+  return out;
+}
+
+export async function runBridge(env) {
+  const stub = env.PANEL.get(env.PANEL.idFromName("main"));
+  const call = (path, init) => stub.fetch(new Request("https://panel.internal/api/panel/" + path, init));
+  const saveStatus = (data) => call("items/bridge", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "settings", data }) });
+
+  if (!env.GITHUB_TOKEN || !env.BRIDGE_REPO) {
+    await saveStatus({ configured: false, lastRun: Date.now() });
+    return { ok: false, reason: "not-configured" };
+  }
+  const api = gh(env);
+  const started = Date.now();
+  let imported = 0;
+  try {
+    let { items } = await (await call("data")).json();
+
+    // 1) Claude'dan gelen dosyaları al.
+    const dir = await api.get("claude/gelen");
+    const files = (Array.isArray(dir) ? dir : []).filter((f) => f.type === "file" && f.name.endsWith(".json")).slice(0, MAX_FILES);
+    for (const f of files) {
+      const file = await api.get(f.path);
+      let actions = [];
+      try { actions = toActions(JSON.parse(b64decode(file.content)), items); } catch { actions = []; }
+      for (const a of actions) {
+        await call("items/" + a.id, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: a.kind, data: a.data }) });
+        imported++;
+      }
+      await api.del(f.path, `Panel aldı: ${f.name}`, file.sha);
+    }
+    if (imported) ({ items } = await (await call("data")).json());
+
+    // 2) Panelin güncel halini depoya yaz (değişmediyse yazmaz).
+    const keep = items.filter((i) => i.id !== "bridge").map(({ id, kind, data, updated }) => ({ id, kind, data, updated }));
+    await writeIfChanged(api, "panel/veri.json", JSON.stringify({ items: keep }, null, 1) + "\n", "Panel verisi");
+    await writeIfChanged(api, "panel/ozet.md", summary(keep), "Panel özeti");
+
+    await saveStatus({ configured: true, lastRun: started, ok: true, imported, error: "" });
+    return { ok: true, imported };
+  } catch (e) {
+    await saveStatus({ configured: true, lastRun: started, ok: false, imported, error: String(e.message || e).slice(0, 200) });
+    return { ok: false, error: String(e.message || e) };
+  }
+}

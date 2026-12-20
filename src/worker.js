@@ -14,6 +14,7 @@
 import { PanelStore } from "./panel-store.js";
 import { checkAccess } from "./access.js";
 import { metaWebhook } from "./meta.js";
+import { runBridge } from "./bridge.js";
 
 export { PanelStore };
 
@@ -114,6 +115,7 @@ async function panel(request, env, url) {
       if (request.headers.get("x-panel") !== "1") return json({ error: "header" }, 403);
     }
     if (url.pathname === "/api/panel/me") return json({ email: auth.email || null });
+    if (url.pathname === "/api/panel/sync" && request.method === "POST") return json(await runBridge(env));
     const stub = env.PANEL.get(env.PANEL.idFromName("main"));
     return withHeaders(await stub.fetch(request));
   }
@@ -135,6 +137,11 @@ const isPanelHost = (url, env) => !!panelHost(env) && url.hostname === panelHost
 const isPanelPath = (p) => p === "/panel" || p.startsWith("/panel/") || p.startsWith("/api/panel/");
 
 export default {
+  // Claude köprüsü 10 dakikada bir eşitlenir (wrangler.jsonc > triggers).
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runBridge(env));
+  },
+
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const p = url.pathname;

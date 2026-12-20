@@ -324,6 +324,27 @@
       "Notun": "Your note",
       "İlgili gönderi (isteğe bağlı)": "Related post (optional)",
       "Notu kaydet": "Save note",
+      "Claude'dan gelenler": "From Claude",
+      "Claude yazdı": "Written by Claude",
+      "Claude'un önerisi": "Claude's suggestion",
+      "Öneriyi taslağa al": "Use as draft",
+      "Kabul edildi": "Accepted",
+      "Reddedildi": "Rejected",
+      "Claude'un hazırladığı yeni kayıtlar ve değişiklikler. Sen kabul edene kadar hiçbir şey panele işlenmez.": "New entries and changes Claude prepared. Nothing is added to the panel until you accept it.",
+      "Değişiklik: {t}": "Change: {t}",
+      "Yeni kayıt": "New entry",
+      "Kabul et": "Accept",
+      "Reddet": "Reject",
+      "Claude'dan henüz bir şey gelmedi.": "Nothing from Claude yet.",
+      "Claude köprüsü": "Claude bridge",
+      "Şimdi eşitle": "Sync now",
+      "Köprü henüz kurulmadı. Özel veri deposu ve anahtar eklenince panel 10 dakikada bir Claude ile eşitlenir.": "The bridge isn't set up yet. Once the private data repository and key are added, the panel syncs with Claude every 10 minutes.",
+      "Son eşitleme: {t}. Gelen kayıt: {n}.": "Last sync: {t}. Entries received: {n}.",
+      "Son eşitleme başarısız ({t}): {e}": "Last sync failed ({t}): {e}",
+      "İşlendi": "Applied",
+      "Eşitleniyor...": "Syncing...",
+      "Eşitlendi": "Synced",
+      "Eşitlenemedi: {e}": "Sync failed: {e}",
       "Not boş olamaz": "The note can't be empty",
       "Yeni": "New",
       "Okundu": "Read",
@@ -441,7 +462,7 @@
   // ---------- Menü ----------
   const ROUTES = [
     ["Günlük", null],
-    ["", "Ana sayfa"], ["dm", "Instagram DM'leri"], ["claude", "Claude'a not"], ["takvim", "Takvim"], ["uretim", "Üretim"], ["metinler", "Metinler"], ["platformlar", "Platformlar"], ["feed", "Feed önizleme"],
+    ["", "Ana sayfa"], ["dm", "Instagram DM'leri"], ["claude", "Claude'a not"], ["gelenler", "Claude'dan gelenler"], ["takvim", "Takvim"], ["uretim", "Üretim"], ["metinler", "Metinler"], ["platformlar", "Platformlar"], ["feed", "Feed önizleme"],
     ["Plan", null],
     ["aylik", "Aylık plan"], ["strateji", "Strateji"], ["lead", "Lead magnet"], ["fikir", "Fikir masası"], ["uretimler", "Üretim arşivi"],
     ["Diğer", null],
@@ -462,11 +483,12 @@
   }
   const unreadDm = () => list("dm").filter((m) => !m.data.read && !m.data.outgoing).length;
   const openNotes = () => list("cnote").filter((m) => m.data.reply && m.data.status !== "yapildi").length;
+  const waitingProps = () => list("proposal").filter((m) => (m.data.status || "bekliyor") === "bekliyor").length;
   function renderMenu(active) {
     const n = alerts().filter((a) => a.level === "warn").length;
     $("#menu").innerHTML = ROUTES.map(([k, t]) => t === null
       ? `<div class="grp">${esc(T(k))}</div>`
-      : `<a href="#/${k}" ${k === active ? 'aria-current="page"' : ""}><span>${esc(T(t))}</span>${k === "bildirimler" && n ? `<span class="count">${n}</span>` : ""}${k === "dm" && unreadDm() ? `<span class="count">${unreadDm()}</span>` : ""}${k === "claude" && openNotes() ? `<span class="count">${openNotes()}</span>` : ""}</a>`).join("");
+      : `<a href="#/${k}" ${k === active ? 'aria-current="page"' : ""}><span>${esc(T(t))}</span>${k === "bildirimler" && n ? `<span class="count">${n}</span>` : ""}${k === "dm" && unreadDm() ? `<span class="count">${unreadDm()}</span>` : ""}${k === "claude" && openNotes() ? `<span class="count">${openNotes()}</span>` : ""}${k === "gelenler" && waitingProps() ? `<span class="count">${waitingProps()}</span>` : ""}</a>`).join("");
   }
 
   // ---------- Görünümler ----------
@@ -674,10 +696,30 @@
         const d = n.data; const post = d.postId ? get(d.postId) : null;
         return `<div class="item"><div style="flex:1;min-width:0" class="grid">
           <div class="row"><span class="chip ${d.status === "yeni" ? "warn" : d.status === "yapildi" ? "ok" : ""}">${esc(label(NOTE_ST, d.status || "yeni"))}</span><span class="muted small">${esc(new Date(d.created || n.updated).toLocaleString(LANG === "en" ? "en-US" : "tr-TR"))}</span>${post ? `<a class="small" href="#/claude" data-open="${esc(post.id)}">${esc(post.data.title || T("Adsız gönderi"))}</a>` : ""}</div>
+          ${d.from === "claude" ? `<p class="small"><span class="chip ok">${T("Claude yazdı")}</span></p>` : ""}
           <p style="white-space:pre-wrap">${esc(d.text)}</p>
           ${d.reply ? `<div class="caption"><b>${T("Claude'un yanıtı")}:</b>\n${esc(d.reply)}</div>` : ""}
         </div><div class="acts" style="flex-direction:column">${d.status !== "yapildi" ? `<button class="btn sm ghost" data-cnote-done="${esc(n.id)}">${T("Yapıldı işaretle")}</button>` : ""}<button class="btn sm ghost" data-cnote-del="${esc(n.id)}">${T("Sil")}</button></div></div>`;
       }).join("") || `<div class="empty">${T("Henüz not yok.")}</div>`}</div>`;
+  };
+
+  const PROP_ST = [["bekliyor", "Onay bekliyor"], ["kabul", "Kabul edildi"], ["red", "Reddedildi"]];
+  const KIND_NAMES = { post: "Gönderi", idea: "Fikir", lib: "Kütüphane", link: "Bağlantı", lead: "Lead magnet", note: "Not", month: "Aylık plan" };
+  function propFields(data) {
+    return Object.entries(data || {}).filter(([, v]) => v !== "" && v !== null && v !== undefined && typeof v !== "object")
+      .map(([k, v]) => `<div class="small"><b>${esc(k)}:</b> ${esc(String(v)).slice(0, 400)}</div>`).join("");
+  }
+  views.gelenler = () => {
+    const props = list("proposal").sort((a, b) => ((a.data.status || "bekliyor") === "bekliyor" ? 0 : 1) - ((b.data.status || "bekliyor") === "bekliyor" ? 0 : 1) || (b.data.created || 0) - (a.data.created || 0));
+    return `<p class="muted small">${T("Claude'un hazırladığı yeni kayıtlar ve değişiklikler. Sen kabul edene kadar hiçbir şey panele işlenmez.")}</p>
+      <div class="list">${props.map((m) => {
+        const d = m.data; const target = d.targetId ? get(d.targetId) : null; const st = d.status || "bekliyor";
+        return `<div class="item"><div style="flex:1;min-width:0" class="grid">
+          <div class="row"><span class="chip ${st === "bekliyor" ? "warn" : st === "kabul" ? "ok" : ""}">${esc(label(PROP_ST, st))}</span><span class="chip">${esc(T(KIND_NAMES[d.kind] || d.kind || "?"))}</span><span class="small">${target ? T("Değişiklik: {t}", { t: esc(target.data.title || target.data.name || target.id) }) : T("Yeni kayıt")}</span><span class="muted small">${esc(new Date(d.created || m.updated).toLocaleString(LANG === "en" ? "en-US" : "tr-TR"))}</span></div>
+          ${d.summary ? `<p style="white-space:pre-wrap">${esc(d.summary)}</p>` : ""}
+          ${propFields(d.data)}
+        </div><div class="acts" style="flex-direction:column">${st === "bekliyor" ? `<button class="btn sm" data-prop-ok="${esc(m.id)}">${T("Kabul et")}</button><button class="btn sm ghost" data-prop-no="${esc(m.id)}">${T("Reddet")}</button>` : ""}<button class="btn sm ghost" data-prop-del="${esc(m.id)}">${T("Sil")}</button></div></div>`;
+      }).join("") || `<div class="empty">${T("Claude'dan henüz bir şey gelmedi.")}</div>`}</div>`;
   };
 
   function leadFor(text) {
@@ -698,7 +740,8 @@
           ${(d.attachments || []).map((a) => `<p class="muted small">${T("Ek: {t}", { t: a.type })}</p>`).join("")}
           ${lead ? `<p class="small"><span class="chip ok">${T("Eşleşen yorum kelimesi: {kw}. Önerilen link: {link}", { kw: esc(lead.data.keyword || ""), link: esc(lead.data.link || "-") })}</span></p>` : ""}
           ${d.outgoing ? "" : `<label class="f">${T("Yanıt taslağı")}<textarea data-dm-draft="${esc(m.id)}">${esc(d.draft || "")}</textarea></label>
-          <div class="row"><button class="btn sm ghost" data-dm-copy="${esc(m.id)}">${T("Taslağı kopyala")}</button></div>`}
+          ${d.suggested ? `<div class="caption"><b>${T("Claude'un önerisi")}:</b>\n${esc(d.suggested)}</div>` : ""}
+          <div class="row"><button class="btn sm ghost" data-dm-copy="${esc(m.id)}">${T("Taslağı kopyala")}</button>${d.suggested ? `<button class="btn sm ghost" data-dm-take="${esc(m.id)}">${T("Öneriyi taslağa al")}</button>` : ""}</div>`}
         </div><div class="acts">${!d.read && !d.outgoing ? `<button class="btn sm ghost" data-dm-read="${esc(m.id)}">${T("Okundu işaretle")}</button>` : ""}</div></div>`;
       }).join("") || `<div class="empty">${T("Henüz mesaj yok. Instagram bağlantısı kurulunca yeni DM ve yorumlar burada görünür.")}</div>`}</div>`;
   };
@@ -718,6 +761,13 @@
     <div><h2 class="sec">${T("Claude ile")}</h2><p>${T("Planı Claude ile konuştuğunda, hazırlanan yedek dosyasını Ayarlar'daki \"Yedeği yükle\" ile panele ekleyebilirsin.")}</p></div>
   </div>`;
 
+  function bridgeInfo() {
+    const b = get("bridge")?.data;
+    if (!b || !b.configured) return `<p class="small">${T("Köprü henüz kurulmadı. Özel veri deposu ve anahtar eklenince panel 10 dakikada bir Claude ile eşitlenir.")}</p>`;
+    const when = b.lastRun ? new Date(b.lastRun).toLocaleString(LANG === "en" ? "en-US" : "tr-TR") : "-";
+    return `<p class="small">${b.ok ? T("Son eşitleme: {t}. Gelen kayıt: {n}.", { t: esc(when), n: b.imported || 0 }) : T("Son eşitleme başarısız ({t}): {e}", { t: esc(when), e: esc(b.error || "?") })}</p>`;
+  }
+
   views.ayarlar = () => {
     const s = settings();
     return `<div class="grid g2">
@@ -732,6 +782,9 @@
         <p class="small">${T("Tüm panel verisini (gönderiler, fikirler, kapaklar) tek dosya olarak indir ya da bir yedeği geri yükle.")}</p>
         <div class="row"><a class="btn" href="/api/panel/export">${T("Yedeği indir")}</a><label class="btn ghost" style="cursor:pointer">${T("Yedeği yükle")}<input type="file" id="importFile" accept="application/json,.json" hidden></label></div>
         <label class="checks"><label><input type="checkbox" id="importReplace"> ${T("Yüklerken mevcut verinin tamamını sil")}</label></label>
+        <h2 class="sec" style="margin-top:.4rem">${T("Claude köprüsü")}</h2>
+        ${bridgeInfo()}
+        <div><button class="btn ghost" id="bridgeSync">${T("Şimdi eşitle")}</button></div>
         <h2 class="sec" style="margin-top:.4rem">${T("Oturum")}</h2>
         <p class="small">${T("Giriş yapan:")} <b>${esc(state.email || T("bilinmiyor"))}</b></p>
         <div><a class="btn ghost" href="/cdn-cgi/access/logout">${T("Çıkış yap")}</a></div>
@@ -909,7 +962,7 @@
   });
 
   document.addEventListener("click", async (e) => {
-    const t = e.target.closest("[data-tf],#cnoteSave,[data-cnote-done],[data-cnote-del],[data-dm-read],[data-dm-copy],#dmAllRead");
+    const t = e.target.closest("[data-tf],#cnoteSave,[data-cnote-done],[data-cnote-del],[data-dm-read],[data-dm-copy],#dmAllRead,[data-dm-take],[data-prop-ok],[data-prop-no],[data-prop-del],#bridgeSync");
     if (!t) return;
     if (t.dataset.tf !== undefined) { state.toolFilter = t.dataset.tf; render(); }
     else if (t.id === "cnoteSave") {
@@ -920,6 +973,20 @@
     else if (t.dataset.cnoteDel) { if (confirm(T("Silinsin mi? Bu geri alınamaz.")) && await remove(t.dataset.cnoteDel)) render(); }
     else if (t.dataset.dmRead) { const m = get(t.dataset.dmRead); if (m && await save(m.id, "dm", { ...m.data, read: true })) render(); }
     else if (t.dataset.dmCopy) copy(get(t.dataset.dmCopy)?.data?.draft);
+    else if (t.dataset.dmTake) { const m = get(t.dataset.dmTake); if (m && await save(m.id, "dm", { ...m.data, draft: m.data.suggested })) render(); }
+    else if (t.dataset.propOk) {
+      const m = get(t.dataset.propOk); if (!m) return;
+      const d = m.data; const target = d.targetId ? get(d.targetId) : null;
+      const ok = target ? await save(target.id, target.kind, { ...target.data, ...d.data }) : await save(uid(d.kind), d.kind, { ...d.data });
+      if (ok && await save(m.id, "proposal", { ...d, status: "kabul" })) { toast(T("İşlendi")); render(); }
+    }
+    else if (t.dataset.propNo) { const m = get(t.dataset.propNo); if (m && await save(m.id, "proposal", { ...m.data, status: "red" })) render(); }
+    else if (t.dataset.propDel) { if (confirm(T("Silinsin mi? Bu geri alınamaz.")) && await remove(t.dataset.propDel)) render(); }
+    else if (t.id === "bridgeSync") {
+      t.disabled = true; setSync(T("Eşitleniyor..."));
+      try { const r = await api("sync", { method: "POST" }); await load(); setSync(""); toast(r.ok ? T("Eşitlendi") : T("Eşitlenemedi: {e}", { e: r.error || "?" })); render(); }
+      catch (err) { setSync(""); toast(err.message); t.disabled = false; }
+    }
     else if (t.id === "dmAllRead") { for (const m of list("dm").filter((x) => !x.data.read && !x.data.outgoing)) await save(m.id, "dm", { ...m.data, read: true }); render(); }
   });
 

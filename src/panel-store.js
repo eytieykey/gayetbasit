@@ -2,7 +2,7 @@
 // Kayıtlar "items" tablosunda (tür + JSON), kapak görselleri "images" tablosunda tutulur.
 import { DurableObject } from "cloudflare:workers";
 
-const KINDS = new Set(["post", "idea", "lib", "link", "lead", "note", "month", "settings", "cnote", "dm"]);
+const KINDS = new Set(["post", "idea", "lib", "link", "lead", "note", "month", "settings", "cnote", "dm", "proposal"]);
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_JSON = 200 * 1024;
 const MAX_IMG = 1536 * 1024;
