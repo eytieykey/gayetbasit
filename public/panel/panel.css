@@ -166,4 +166,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--orange);border-c
   .stat b{font-size:2rem}
 }
 h2,h3,p,a,span,b,td{overflow-wrap:anywhere}
+.lang{display:inline-flex;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden;flex:none}
+.lang button{background:transparent;border:0;padding:.3rem .6rem;font-size:.75rem;font-weight:700;cursor:pointer;min-height:32px}
+.lang button[aria-pressed=true]{background:var(--ink);color:var(--cream)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

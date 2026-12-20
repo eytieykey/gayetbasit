@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="tr" data-title-en="GAYET BASİT | Life is pretty simple. Adulthood isn't.">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,31 +14,31 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600&family=Archivo+Black&family=Crimson+Text:ital,wght@1,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
 <header class="top">
   <a class="logo" href="/" aria-label="Gayet Basit"><span class="s s-cream">GAYET</span><span class="s s-ink">BASİT</span></a>
-  <nav><a href="/" aria-current="page">Ana sayfa</a><a href="/paylasimlar.html">Paylaşımlar</a><a href="/iletisim.html">İletişim</a></nav>
+  <div class="top-right"><nav><a href="/" aria-current="page" data-en="Home">Ana sayfa</a><a href="/paylasimlar.html" data-en="Posts">Paylaşımlar</a><a href="/iletisim.html" data-en="Contact">İletişim</a></nav><div class="lang" role="group" aria-label="Dil / Language"><button type="button" data-set-lang="tr" lang="tr">TR</button><button type="button" data-set-lang="en" lang="en">EN</button></div></div>
 </header>
 <main>
 <section class="hero hero-split">
   <div class="hero-text">
-  <p class="kicker">Pazar akşamı, saat 21:40</p>
-  <h1><span class="s s-cream">HAYAT GAYET BASİT.</span><span class="s s-ink">YETİŞKİNLİK DEĞİL.</span></h1>
-  <p class="lead">Çamaşırhanede bir ahtapot, sokakta kırmızı bir küvet. Gündelik hayatın küçük anları, biraz absürt.</p>
-  <a class="btn" href="/paylasimlar.html">Paylaşımlara bak</a>
+  <p class="kicker" data-en="Sunday evening, 9:40 PM">Pazar akşamı, saat 21:40</p>
+  <h1><span class="s s-cream" data-en="LIFE IS PRETTY SIMPLE.">HAYAT GAYET BASİT.</span><span class="s s-ink" data-en="ADULTHOOD ISN'T.">YETİŞKİNLİK DEĞİL.</span></h1>
+  <p class="lead" data-en="An octopus at the laundromat, a red bathtub on the street. Small moments of everyday life, a little absurd.">Çamaşırhanede bir ahtapot, sokakta kırmızı bir küvet. Gündelik hayatın küçük anları, biraz absürt.</p>
+  <a class="btn" href="/paylasimlar.html" data-en="See the posts">Paylaşımlara bak</a>
 </div>
-  <div id="ig-feed" class="ig-feed" aria-label="Instagram'dan son gönderiler"></div>
+  <div id="ig-feed" class="ig-feed" aria-label="Instagram'dan son gönderiler" data-en-label="Latest posts from Instagram"></div>
 </section>
 <section class="band band-cream">
-  <p class="kicker dark">Ne yapıyoruz</p>
-  <h2><span class="s s-mustard">HERKESİN YAŞADIĞI AN.</span><span class="s s-ink in">BİR DE ABSÜRT OBJE.</span></h2>
-  <p class="body">Yetişkin hayatının küçük, tanıdık anlarını absürt ama gerçekçi sahnelerle anlatıyoruz. Gündem değil, gündelik hayat. Ders vermiyoruz, motivasyon konuşması yapmıyoruz; sadece "bu benim" dedirtmeye çalışıyoruz.</p>
+  <p class="kicker dark" data-en="What we do">Ne yapıyoruz</p>
+  <h2><span class="s s-mustard" data-en="A MOMENT EVERYONE KNOWS.">HERKESİN YAŞADIĞI AN.</span><span class="s s-ink in" data-en="PLUS ONE ABSURD OBJECT.">BİR DE ABSÜRT OBJE.</span></h2>
+  <p class="body" data-en="We tell the small, familiar moments of adult life through absurd but realistic scenes. Everyday life, not the news. We don't lecture or give pep talks; we just try to make you say &quot;that's me.&quot;">Yetişkin hayatının küçük, tanıdık anlarını absürt ama gerçekçi sahnelerle anlatıyoruz. Gündem değil, gündelik hayat. Ders vermiyoruz, motivasyon konuşması yapmıyoruz; sadece "bu benim" dedirtmeye çalışıyoruz.</p>
   <ul class="three">
-    <li><b>1</b><h3>BU BENİM.</h3><p>Kendi gününden bir anı görüyorsun.</p></li>
-    <li><b>2</b><h3>KAYDET.</h3><p>Sonra dönmek istediğin küçük bir hatırlatma.</p></li>
-    <li><b>3</b><h3>GÖNDER.</h3><p>"Bu tam sen" diyerek bir arkadaşına yolluyorsun.</p></li>
+    <li><b>1</b><h3 data-en="THAT'S ME.">BU BENİM.</h3><p data-en="You see a moment from your own day.">Kendi gününden bir anı görüyorsun.</p></li>
+    <li><b>2</b><h3 data-en="SAVE.">KAYDET.</h3><p data-en="A small reminder you want to come back to.">Sonra dönmek istediğin küçük bir hatırlatma.</p></li>
+    <li><b>3</b><h3 data-en="SEND.">GÖNDER.</h3><p data-en="You send it to a friend with &quot;this is so you.&quot;">"Bu tam sen" diyerek bir arkadaşına yolluyorsun.</p></li>
   </ul>
 </section>
 </main>
@@ -47,5 +47,6 @@
   <p>@gayetbasit · © 2026 · gayetbasit.com</p>
 </footer>
 <script src="/feed.js?v=3" defer></script>
+<script src="/i18n.js?v=1" defer></script>
 </body>
 </html>

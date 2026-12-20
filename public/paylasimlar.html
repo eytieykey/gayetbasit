@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="tr" data-title-en="Posts | GAYET BASİT">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,32 +14,33 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600&family=Archivo+Black&family=Crimson+Text:ital,wght@1,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
 <header class="top">
   <a class="logo" href="/" aria-label="Gayet Basit"><span class="s s-cream">GAYET</span><span class="s s-ink">BASİT</span></a>
-  <nav><a href="/">Ana sayfa</a><a href="/paylasimlar.html" aria-current="page">Paylaşımlar</a><a href="/iletisim.html">İletişim</a></nav>
+  <div class="top-right"><nav><a href="/" data-en="Home">Ana sayfa</a><a href="/paylasimlar.html" aria-current="page" data-en="Posts">Paylaşımlar</a><a href="/iletisim.html" data-en="Contact">İletişim</a></nav><div class="lang" role="group" aria-label="Dil / Language"><button type="button" data-set-lang="tr" lang="tr">TR</button><button type="button" data-set-lang="en" lang="en">EN</button></div></div>
 </header>
 <main>
 <section class="hero small">
-  <p class="kicker">Şehir Notları ve diğerleri</p>
-  <h1><span class="s s-cream">PAYLAŞIMLAR.</span><span class="s s-ink">KAYDIR &gt;</span></h1>
+  <p class="kicker" data-en="City Notes and more">Şehir Notları ve diğerleri</p>
+  <h1><span class="s s-cream" data-en="POSTS.">PAYLAŞIMLAR.</span><span class="s s-ink" data-en="SWIPE &gt;">KAYDIR &gt;</span></h1>
 </section>
 <section class="band band-teal">
   <div class="cards">
-    <article class="card c1"><span class="tag">Cuma gecesi</span><h3>SOSYAL HAYATIM SIKMA PROGRAMINDA.</h3></article>
-    <article class="card c2"><span class="tag">Sonbahar</span><h3>AĞAÇLAR BİLE BIRAKMAYI BİLİYOR.</h3></article>
-    <article class="card c3"><span class="tag">Kış</span><h3>"5 DAKİKAYA ORADAYIM" DEDİM.</h3></article>
-    <article class="card c4"><span class="tag">Hafta sonu</span><h3>BEN YEMEĞİNDE OTURDUM, BİR KERE OLSUN.</h3></article>
+    <article class="card c1"><span class="tag" data-en="Friday night">Cuma gecesi</span><h3 data-en="MY SOCIAL LIFE IS ON THE SPIN CYCLE.">SOSYAL HAYATIM SIKMA PROGRAMINDA.</h3></article>
+    <article class="card c2"><span class="tag" data-en="Fall">Sonbahar</span><h3 data-en="EVEN TREES KNOW HOW TO LET GO.">AĞAÇLAR BİLE BIRAKMAYI BİLİYOR.</h3></article>
+    <article class="card c3"><span class="tag" data-en="Winter">Kış</span><h3 data-en="I SAID &quot;I'LL BE THERE IN 5 MINUTES.&quot;">"5 DAKİKAYA ORADAYIM" DEDİM.</h3></article>
+    <article class="card c4"><span class="tag" data-en="Weekend">Hafta sonu</span><h3 data-en="I STAYED FOR DINNER, FOR ONCE.">BEN YEMEĞİNDE OTURDUM, BİR KERE OLSUN.</h3></article>
   </div>
-  <p class="body more">Hepsi Instagram'da. Yeni paylaşımlar orada çıkıyor.</p>
-  <a class="btn" href="https://instagram.com/gayetbasit" rel="noopener">Instagram'da gör</a>
+  <p class="body more" data-en="It's all on Instagram. New posts go up there.">Hepsi Instagram'da. Yeni paylaşımlar orada çıkıyor.</p>
+  <a class="btn" href="https://instagram.com/gayetbasit" rel="noopener" data-en="See on Instagram">Instagram'da gör</a>
 </section>
 </main>
 <footer>
   <span class="s s-cream sm">GAYET</span><span class="s s-ink sm">BASİT</span>
   <p>@gayetbasit · © 2026 · gayetbasit.com</p>
 </footer>
+<script src="/i18n.js?v=1" defer></script>
 </body>
 </html>

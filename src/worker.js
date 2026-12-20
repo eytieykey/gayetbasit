@@ -85,8 +85,16 @@ function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", ...PRIVATE_HEADERS } });
 }
 
-function lockedPage(status, title, text) {
-  const html = `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Panel | GAYET BASİT</title><link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Crimson+Text:ital,wght@1,600&display=swap" rel="stylesheet"><link rel="stylesheet" href="/styles.css"></head><body><main class="hero"><p class="kicker">Özel alan</p><h1><span class="s s-cream">${title}</span><span class="s s-ink">${text}</span></h1><a class="btn" href="/">Ana sayfaya dön</a></main></body></html>`;
+const langOf = (request) => (/(?:^|;\s*)gb_lang=en/.test(request.headers.get("cookie") || "") ? "en" : "tr");
+
+function lockedPage(request, status, kind) {
+  const en = langOf(request) === "en";
+  const t = {
+    kicker: en ? "Private area" : "Özel alan",
+    title: kind === "locked" ? (en ? "PANEL LOCKED." : "PANEL KİLİTLİ.") : (en ? "THIS IS PRIVATE." : "BURASI ÖZEL."),
+    text: kind === "locked" ? (en ? "SIGN-IN ISN'T OPEN YET." : "GİRİŞ HENÜZ AÇILMADI.") : (en ? "YOU NEED TO SIGN IN." : "GİRİŞ YAPMAN GEREK."),
+  };
+  const html = `<!DOCTYPE html><html lang="${en ? "en" : "tr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Panel | GAYET BASİT</title><link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Crimson+Text:ital,wght@1,600&display=swap" rel="stylesheet"><link rel="stylesheet" href="/styles.css?v=2"></head><body><main class="hero"><p class="kicker">${t.kicker}</p><h1><span class="s s-cream">${t.title}</span><span class="s s-ink">${t.text}</span></h1></main></body></html>`;
   return new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8", ...PRIVATE_HEADERS } });
 }
 
@@ -95,9 +103,7 @@ async function panel(request, env, url) {
   const auth = await checkAccess(request, env);
   if (!auth.ok) {
     if (isApi) return json({ error: auth.reason }, auth.status);
-    return auth.status === 503
-      ? lockedPage(503, "PANEL KİLİTLİ.", "GİRİŞ HENÜZ AÇILMADI.")
-      : lockedPage(403, "BURASI ÖZEL.", "GİRİŞ YAPMAN GEREK.");
+    return lockedPage(request, auth.status, auth.status === 503 ? "locked" : "private");
   }
   if (isApi) {
     // Yazma isteklerinde başka siteden gelen istekleri reddet.
@@ -136,7 +142,7 @@ export default {
     if (isPanelHost(url, env)) {
       if (p === "/styles.css" || p === "/assets/favicon.svg") return env.ASSETS.fetch(request);
       if (p === "/" || isPanelPath(p)) return panel(request, env, url);
-      return new Response("Bulunamadı", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "x-robots-tag": "noindex, nofollow" } });
+      return new Response(langOf(request) === "en" ? "Not found" : "Bulunamadı", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "x-robots-tag": "noindex, nofollow" } });
     }
 
     // Ana sitede panel yok: bu adresler sıradan bir olmayan sayfa gibi 404 döner.

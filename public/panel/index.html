@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600&family=Archivo+Black&family=Crimson+Text:ital,wght@1,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/panel/panel.css?v=2">
+<link rel="stylesheet" href="/panel/panel.css?v=3">
 </head>
 <body>
 <div class="app">
@@ -25,6 +25,7 @@
       <h1 id="title">Ana sayfa</h1>
       <div class="bar-actions">
         <span class="sync" id="sync" aria-live="polite"></span>
+        <div class="lang" role="group" aria-label="Dil / Language"><button type="button" data-set-lang="tr" lang="tr">TR</button><button type="button" data-set-lang="en" lang="en">EN</button></div>
         <button class="btn" id="newPost">+ Gönderi</button>
       </div>
     </header>
@@ -38,6 +39,6 @@
   </div>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
-<script src="/panel/panel.js?v=2" defer></script>
+<script src="/panel/panel.js?v=3" defer></script>
 </body>
 </html>
