@@ -4,13 +4,13 @@
 //   Gerekli gizli anahtar: IG_TOKEN (Cloudflare > Settings > Variables and secrets).
 //   İsteğe bağlı: PINNED_IDS = "gonderiId1,gonderiId2" (sabitlemek istediklerin başa gelir).
 //
-// /panel ve /api/panel/* : Sadece Cloudflare Access ile giriş yapan kişiye açık.
+// Panel (PANEL_HOST üzerinde) : Sadece Cloudflare Access ile giriş yapan kişiye açık.
 //   ACCESS_TEAM : Zero Trust takım adı (xxx.cloudflareaccess.com içindeki xxx)
 //   ACCESS_AUD  : Access uygulamasının "Application Audience (AUD) Tag" değeri
 //   İsteğe bağlı gizli anahtar PANEL_EMAIL : girişe izin verilen tek e-posta.
 //   Bu değerler yoksa panel herkese kapalı kalır.
-//   PANEL_HOST : panelin kendi alan adı (panel.gayetbasit.com). Orada kök adres paneli açar.
-//   PANEL_REDIRECT = "1" : gayetbasit.com/panel adresini PANEL_HOST'a yönlendirir.
+//   PANEL_HOST : panelin kendi alan adı (panel.gayetbasit.com). Panel sadece orada açılır,
+//   ana sitede /panel ve /api/panel adresleri yoktur (404).
 import { PanelStore } from "./panel-store.js";
 import { checkAccess } from "./access.js";
 
@@ -118,6 +118,11 @@ async function panel(request, env, url) {
   return withHeaders(await env.ASSETS.fetch(request));
 }
 
+async function notFound(request, env, url) {
+  const res = await env.ASSETS.fetch(new Request(url.origin + "/__yok__", { headers: request.headers }));
+  return new Response(res.body, { status: 404, headers: res.headers });
+}
+
 const panelHost = (env) => String(env.PANEL_HOST || "").trim().toLowerCase();
 const isPanelHost = (url, env) => !!panelHost(env) && url.hostname === panelHost(env);
 const isPanelPath = (p) => p === "/panel" || p.startsWith("/panel/") || p.startsWith("/api/panel/");
@@ -134,14 +139,8 @@ export default {
       return new Response("Bulunamadı", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "x-robots-tag": "noindex, nofollow" } });
     }
 
-    if (isPanelPath(p)) {
-      // Taşıma bitince eski adresler yeni alan adına yönlenir.
-      if (env.PANEL_REDIRECT === "1" && panelHost(env)) {
-        const target = p.startsWith("/api/panel/") ? p + url.search : "/";
-        return Response.redirect(`https://${panelHost(env)}${target}`, 301);
-      }
-      return panel(request, env, url);
-    }
+    // Ana sitede panel yok: bu adresler sıradan bir olmayan sayfa gibi 404 döner.
+    if (isPanelPath(p)) return notFound(request, env, url);
     if (p === "/api/instagram") return instagram(request, env, ctx);
     return env.ASSETS.fetch(request);
   },

@@ -15,7 +15,6 @@
   "vars": {
     "IG_USER_ID": "17841409864633438",
     "PINNED_IDS": "18071631446528161,18152185837543410,18110844034975887",
-    "PANEL_HOST": "panel.gayetbasit.com",
-    "PANEL_REDIRECT": "1"
+    "PANEL_HOST": "panel.gayetbasit.com"
   }
 }
