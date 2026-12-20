@@ -136,8 +136,9 @@ export default {
 
     if (isPanelPath(p)) {
       // Taşıma bitince eski adresler yeni alan adına yönlenir.
-      if (env.PANEL_REDIRECT === "1" && panelHost(env) && !p.startsWith("/api/panel/")) {
-        return Response.redirect(`https://${panelHost(env)}/`, 302);
+      if (env.PANEL_REDIRECT === "1" && panelHost(env)) {
+        const target = p.startsWith("/api/panel/") ? p + url.search : "/";
+        return Response.redirect(`https://${panelHost(env)}${target}`, 301);
       }
       return panel(request, env, url);
     }
