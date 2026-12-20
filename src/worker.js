@@ -9,6 +9,8 @@
 //   ACCESS_AUD  : Access uygulamasının "Application Audience (AUD) Tag" değeri
 //   İsteğe bağlı gizli anahtar PANEL_EMAIL : girişe izin verilen tek e-posta.
 //   Bu değerler yoksa panel herkese kapalı kalır.
+//   PANEL_HOST : panelin kendi alan adı (panel.gayetbasit.com). Orada kök adres paneli açar.
+//   PANEL_REDIRECT = "1" : gayetbasit.com/panel adresini PANEL_HOST'a yönlendirir.
 import { PanelStore } from "./panel-store.js";
 import { checkAccess } from "./access.js";
 
@@ -108,15 +110,37 @@ async function panel(request, env, url) {
     const stub = env.PANEL.get(env.PANEL.idFromName("main"));
     return withHeaders(await stub.fetch(request));
   }
+  // Panel alan adında kök adres panelin kendisi.
+  if (url.pathname === "/" && isPanelHost(url, env)) {
+    return withHeaders(await env.ASSETS.fetch(new Request(url.origin + "/panel/", request)));
+  }
   if (url.pathname === "/panel") return Response.redirect(url.origin + "/panel/", 302);
   return withHeaders(await env.ASSETS.fetch(request));
 }
+
+const panelHost = (env) => String(env.PANEL_HOST || "").trim().toLowerCase();
+const isPanelHost = (url, env) => !!panelHost(env) && url.hostname === panelHost(env);
+const isPanelPath = (p) => p === "/panel" || p.startsWith("/panel/") || p.startsWith("/api/panel/");
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const p = url.pathname;
-    if (p === "/panel" || p.startsWith("/panel/") || p.startsWith("/api/panel/")) return panel(request, env, url);
+
+    // panel.gayetbasit.com: sadece panel. Herkese açık sitenin sayfaları burada açılmaz.
+    if (isPanelHost(url, env)) {
+      if (p === "/styles.css" || p === "/assets/favicon.svg") return env.ASSETS.fetch(request);
+      if (p === "/" || isPanelPath(p)) return panel(request, env, url);
+      return new Response("Bulunamadı", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "x-robots-tag": "noindex, nofollow" } });
+    }
+
+    if (isPanelPath(p)) {
+      // Taşıma bitince eski adresler yeni alan adına yönlenir.
+      if (env.PANEL_REDIRECT === "1" && panelHost(env) && !p.startsWith("/api/panel/")) {
+        return Response.redirect(`https://${panelHost(env)}/`, 302);
+      }
+      return panel(request, env, url);
+    }
     if (p === "/api/instagram") return instagram(request, env, ctx);
     return env.ASSETS.fetch(request);
   },
