@@ -1,6 +1,19 @@
-// Instagram ızgarasındaki ilk 3 gönderiyi sunar. Saatte bir yenilenir.
-// Gerekli gizli anahtar: IG_TOKEN (Cloudflare > Settings > Variables and secrets).
-// İsteğe bağlı: PINNED_IDS = "gonderiId1,gonderiId2" (sabitlemek istediklerin başa gelir).
+// Gayet Basit sitesi: statik sayfalar + Instagram akışı + özel içerik paneli.
+//
+// /api/instagram : Instagram ızgarasındaki ilk 3 gönderiyi sunar. Saatte bir yenilenir.
+//   Gerekli gizli anahtar: IG_TOKEN (Cloudflare > Settings > Variables and secrets).
+//   İsteğe bağlı: PINNED_IDS = "gonderiId1,gonderiId2" (sabitlemek istediklerin başa gelir).
+//
+// /panel ve /api/panel/* : Sadece Cloudflare Access ile giriş yapan kişiye açık.
+//   ACCESS_TEAM : Zero Trust takım adı (xxx.cloudflareaccess.com içindeki xxx)
+//   ACCESS_AUD  : Access uygulamasının "Application Audience (AUD) Tag" değeri
+//   İsteğe bağlı gizli anahtar PANEL_EMAIL : girişe izin verilen tek e-posta.
+//   Bu değerler yoksa panel herkese kapalı kalır.
+import { PanelStore } from "./panel-store.js";
+import { checkAccess } from "./access.js";
+
+export { PanelStore };
+
 const API = "https://graph.facebook.com/v21.0";
 const FIELDS = "id,media_type,media_url,thumbnail_url,permalink,caption,timestamp";
 
@@ -31,26 +44,80 @@ async function loadFeed(env) {
     .slice(0, 3);
 }
 
+async function instagram(request, env, ctx) {
+  const url = new URL(request.url);
+  const cache = caches.default;
+  const key = new Request(url.origin + "/api/instagram?v=2&p=" + encodeURIComponent(env.PINNED_IDS || ""));
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  try {
+    const body = JSON.stringify({ posts: await loadFeed(env) });
+    const res = new Response(body, {
+      headers: { "content-type": "application/json", "cache-control": "public, max-age=300, s-maxage=3600" },
+    });
+    ctx.waitUntil(cache.put(key, res.clone()));
+    return res;
+  } catch (e) {
+    return new Response(JSON.stringify({ error: String(e.message) }), {
+      status: 502,
+      headers: { "content-type": "application/json", "cache-control": "no-store" },
+    });
+  }
+}
+
+const PRIVATE_HEADERS = {
+  "cache-control": "no-store, private",
+  "x-robots-tag": "noindex, nofollow",
+  "x-frame-options": "DENY",
+  "referrer-policy": "no-referrer",
+  "x-content-type-options": "nosniff",
+};
+
+function withHeaders(res) {
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(PRIVATE_HEADERS)) out.headers.set(k, v);
+  return out;
+}
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", ...PRIVATE_HEADERS } });
+}
+
+function lockedPage(status, title, text) {
+  const html = `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Panel | GAYET BASİT</title><link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Crimson+Text:ital,wght@1,600&display=swap" rel="stylesheet"><link rel="stylesheet" href="/styles.css"></head><body><main class="hero"><p class="kicker">Özel alan</p><h1><span class="s s-cream">${title}</span><span class="s s-ink">${text}</span></h1><a class="btn" href="/">Ana sayfaya dön</a></main></body></html>`;
+  return new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8", ...PRIVATE_HEADERS } });
+}
+
+async function panel(request, env, url) {
+  const isApi = url.pathname.startsWith("/api/panel/");
+  const auth = await checkAccess(request, env);
+  if (!auth.ok) {
+    if (isApi) return json({ error: auth.reason }, auth.status);
+    return auth.status === 503
+      ? lockedPage(503, "PANEL KİLİTLİ.", "GİRİŞ HENÜZ AÇILMADI.")
+      : lockedPage(403, "BURASI ÖZEL.", "GİRİŞ YAPMAN GEREK.");
+  }
+  if (isApi) {
+    // Yazma isteklerinde başka siteden gelen istekleri reddet.
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      const origin = request.headers.get("origin");
+      if (origin && origin !== url.origin) return json({ error: "origin" }, 403);
+      if (request.headers.get("x-panel") !== "1") return json({ error: "header" }, 403);
+    }
+    if (url.pathname === "/api/panel/me") return json({ email: auth.email || null });
+    const stub = env.PANEL.get(env.PANEL.idFromName("main"));
+    return withHeaders(await stub.fetch(request));
+  }
+  if (url.pathname === "/panel") return Response.redirect(url.origin + "/panel/", 302);
+  return withHeaders(await env.ASSETS.fetch(request));
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname !== "/api/instagram") return env.ASSETS.fetch(request);
-    const cache = caches.default;
-    const key = new Request(url.origin + "/api/instagram?v=2&p=" + encodeURIComponent(env.PINNED_IDS || ""));
-    const hit = await cache.match(key);
-    if (hit) return hit;
-    try {
-      const body = JSON.stringify({ posts: await loadFeed(env) });
-      const res = new Response(body, {
-        headers: { "content-type": "application/json", "cache-control": "public, max-age=300, s-maxage=3600" },
-      });
-      ctx.waitUntil(cache.put(key, res.clone()));
-      return res;
-    } catch (e) {
-      return new Response(JSON.stringify({ error: String(e.message) }), {
-        status: 502,
-        headers: { "content-type": "application/json", "cache-control": "no-store" },
-      });
-    }
+    const p = url.pathname;
+    if (p === "/panel" || p.startsWith("/panel/") || p.startsWith("/api/panel/")) return panel(request, env, url);
+    if (p === "/api/instagram") return instagram(request, env, ctx);
+    return env.ASSETS.fetch(request);
   },
 };
