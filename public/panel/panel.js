@@ -9,9 +9,11 @@
     ["cekilecek", "Üretilecek"],
     ["kurguda", "Üretildi, kurguda"],
     ["hazir", "Kurgulandı, hazır"],
+    ["planlandi", "Zamanlandı"],
     ["yayinda", "Yayında"],
   ];
   const TYPES = [
+    ["poster", "Poster"],
     ["vitrin", "Vitrin"],
     ["nasil", "Nasıl yaptım"],
     ["gundem", "Gündem"],
@@ -43,6 +45,7 @@
     ["yayinda", "Sitede"],
   ];
   const STRATEGY = [
+    ["yolharitasi", "Yol haritası", "Ana akış, temalar, kitle ve yayın kuralı."],
     ["hedefler", "Hedefler", "Kasım 2027 hedefleri, ara hedefler, ölçütler."],
     ["kitle", "Kitle", "Kimin için üretiyoruz, ne arıyorlar, neden takip ederler."],
     ["karisim", "İçerik karışımı", "Vitrin, nasıl yaptım ve gündem oranları; hangi gün hangisi."],
@@ -324,6 +327,32 @@
       "Notun": "Your note",
       "İlgili gönderi (isteğe bağlı)": "Related post (optional)",
       "Notu kaydet": "Save note",
+      "Zamanlandı": "Scheduled",
+      "Onaylandı, paylaşım saatine kuruldu.": "Approved and set for its posting time.",
+      "Poster": "Poster",
+      "Yol haritası": "Roadmap",
+      "Ana akış, temalar, kitle ve yayın kuralı.": "Main flow, themes, audience and posting rule.",
+      "Sabah": "Morning",
+      "Gün içi": "Daytime",
+      "Akşam": "Evening",
+      "Saat paylaşım aralığının dışında ({a} - {b}).": "The time is outside the posting window ({a} - {b}).",
+      "Saat, {g} dakikalık dilimlerden birine denk gelmiyor.": "The time doesn't fall on one of the {g}-minute slots.",
+      "Sabah diliminde \"{t}\" teması var. Sabahlar pozitif temalara ayrılmış.": "The morning slot has the \"{t}\" theme. Mornings are for positive themes.",
+      "Akşam diliminde \"{t}\" teması var. Akşamlar ders, pişmanlık ve daha iyi olma temalarına ayrılmış.": "The evening slot has the \"{t}\" theme. Evenings are for lessons, regret and becoming better.",
+      "Aynı gün ve saatte başka bir gönderi var.": "Another post is set for the same day and time.",
+      "Saat dilimleri": "Time slots",
+      "Tema": "Theme",
+      "Yayın kuralı": "Posting rule",
+      "Paylaşımlar {a} ile {b} arasında, {g} dakika arayla: günde {n} dilim.": "Posts go out between {a} and {b}, every {g} minutes: {n} slots a day.",
+      "Kuralı Ayarlar'dan değiştirebilirsin. Kurala uymayan gönderiler Bildirimler'de görünür.": "You can change the rule in Settings. Posts that break it show up in Alerts.",
+      "İlk paylaşım": "First post",
+      "Son paylaşım sınırı": "Latest posting time",
+      "Aralık (dakika)": "Gap (minutes)",
+      "Sabah dilimi bitişi": "Morning slot ends",
+      "Akşam dilimi başlangıcı": "Evening slot starts",
+      "Temalar (her satıra bir tema: Tema | sabah, aksam ya da serbest)": "Themes (one per line: Theme | sabah, aksam or serbest)",
+      "Kuralı kaydet": "Save rule",
+      "Kural kaydedildi": "Rule saved",
       "Claude'dan gelenler": "From Claude",
       "Claude yazdı": "Written by Claude",
       "Claude'un önerisi": "Claude's suggestion",
@@ -424,6 +453,36 @@
   const get = (id) => state.items.get(id);
   const settings = () => ({ ...DEFAULT_SETTINGS, ...(get("settings")?.data || {}) });
 
+  // ---------- Yayın kuralı (saat dilimleri ve temalar) ----------
+  // Kuralın kendisi koda değil, panel verisine ("rules" kaydı) yazılır.
+  const PARTS = [["sabah", "Sabah"], ["serbest", "Gün içi"], ["aksam", "Akşam"]];
+  const rules = () => ({ start: "", end: "", gap: 0, morningEnd: "", nightStart: "", themes: [], ...(get("rules")?.data || {}) });
+  const toMin = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || "")); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  const fmtMin = (m) => { m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+  function ruleSpan(r = rules()) {
+    const s0 = toMin(r.start), e0 = toMin(r.end);
+    if (s0 === null || e0 === null) return null;
+    return { s: s0, e: e0 <= s0 ? e0 + 1440 : e0 };
+  }
+  const adj = (m, sp) => (m < sp.s ? m + 1440 : m);
+  function slots(r = rules()) {
+    const sp = ruleSpan(r); const g = Number(r.gap) || 0;
+    if (!sp || g < 5) return [];
+    const out = []; for (let m = sp.s; m <= sp.e; m += g) out.push(fmtMin(m));
+    return out;
+  }
+  function partOf(time, r = rules()) {
+    const sp = ruleSpan(r); const m0 = toMin(time);
+    if (!sp || m0 === null) return "";
+    const m = adj(m0, sp);
+    if (m > sp.e) return "disari";
+    const me = toMin(r.morningEnd), ns = toMin(r.nightStart);
+    if (me !== null && m <= adj(me, sp)) return "sabah";
+    if (ns !== null && m >= adj(ns, sp)) return "aksam";
+    return "serbest";
+  }
+  const themeOf = (name, r = rules()) => (r.themes || []).find((x) => x.name === name);
+
   async function save(id, kind, data) {
     setSync(T("Kaydediliyor..."));
     try {
@@ -455,6 +514,7 @@
       ${opts.thumb ? coverHtml(p, "thumb") : ""}
       <span class="pt">${esc(d.title || T("Adsız gönderi"))}</span>
       <span class="meta">${d.time ? `<b>${esc(d.time)}</b>` : ""}<span>${esc(label(FORMATS, d.format))}</span>${d.series ? `<span>· ${esc(d.series)}</span>` : ""}</span>
+      ${d.theme ? `<span class="meta"><span class="chip theme">${esc(d.theme)}</span></span>` : ""}
       <span class="meta"><span class="chip st-${esc(d.stage)}">${esc(label(STAGES, d.stage))}</span>${late}${appr}${(d.productions || []).length ? `<span class="chip">${T("{n} üretim", { n: d.productions.length })}</span>` : ""}</span>
     </button>`;
   }
@@ -474,9 +534,20 @@
     for (const p of posts()) {
       const d = p.data;
       if (isLate(p)) out.push({ p, level: "warn", text: T("Tarihi geçti, hala \"{stage}\" aşamasında.", { stage: label(STAGES, d.stage) }) });
-      else if (d.date === t && d.stage !== "yayinda" && d.stage !== "hazir") out.push({ p, level: "warn", text: T("Bugün paylaşılacak ama hazır değil.") });
+      else if (d.date === t && d.stage !== "yayinda" && d.stage !== "hazir" && d.stage !== "planlandi") out.push({ p, level: "warn", text: T("Bugün paylaşılacak ama hazır değil.") });
       else if (d.date === tomorrow && !String(d.caption || "").trim()) out.push({ p, level: "info", text: T("Yarın paylaşılacak, caption boş.") });
       if (d.approval) out.push({ p, level: "info", text: T("Onay bekliyor.") });
+      if (d.time && d.stage !== "yayinda") {
+        const r = rules(); const part = partOf(d.time, r);
+        if (part === "disari") out.push({ p, level: "warn", text: T("Saat paylaşım aralığının dışında ({a} - {b}).", { a: r.start, b: r.end }) });
+        else if (part) {
+          if (slots(r).length && !slots(r).includes(d.time)) out.push({ p, level: "info", text: T("Saat, {g} dakikalık dilimlerden birine denk gelmiyor.", { g: r.gap }) });
+          const th = d.theme ? themeOf(d.theme, r) : null;
+          if (th && part === "sabah" && th.slot === "aksam") out.push({ p, level: "warn", text: T("Sabah diliminde \"{t}\" teması var. Sabahlar pozitif temalara ayrılmış.", { t: d.theme }) });
+          if (th && part === "aksam" && th.slot !== "aksam") out.push({ p, level: "warn", text: T("Akşam diliminde \"{t}\" teması var. Akşamlar ders, pişmanlık ve daha iyi olma temalarına ayrılmış.", { t: d.theme }) });
+        }
+        if (d.date && posts().some((o) => o.id !== p.id && o.data.date === d.date && o.data.time === d.time)) out.push({ p, level: "warn", text: T("Aynı gün ve saatte başka bir gönderi var.") });
+      }
       if (d.keyword && d.automation !== "hazir" && d.stage !== "yayinda" && d.date && d.date <= ymd(addDays(new Date(), 3))) out.push({ p, level: "info", text: T("\"{kw}\" kelimesi için DM otomasyonu henüz kurulmadı.", { kw: d.keyword }) });
     }
     return out;
@@ -611,7 +682,17 @@
       </section>`;
   };
 
-  views.strateji = () => `<p class="muted small">${T("Yazdıkların, alandan çıkınca kendiliğinden kaydedilir.")}</p>
+  function ruleBox() {
+    const r = rules(); const sl = slots(r);
+    if (!sl.length && !(r.themes || []).length) return "";
+    const byPart = (k) => (r.themes || []).filter((x) => (x.slot || "serbest") === k).map((x) => esc(x.name)).join(", ") || "-";
+    return `<div class="box grid" style="gap:.6rem;margin-bottom:1rem"><h2 class="sec">${T("Yayın kuralı")}</h2>
+      ${sl.length ? `<p class="small">${T("Paylaşımlar {a} ile {b} arasında, {g} dakika arayla: günde {n} dilim.", { a: esc(r.start), b: esc(r.end), g: esc(r.gap), n: sl.length })}</p>
+      <div class="slotchips">${sl.map((x) => `<span class="slot p-${partOf(x, r)}">${x}</span>`).join("")}</div>` : ""}
+      <div class="grid g3">${PARTS.map(([k, l]) => `<div><b class="small">${esc(T(l))}</b>${k === "sabah" && r.morningEnd ? ` <span class="muted small">(${esc(r.start)} - ${esc(r.morningEnd)})</span>` : ""}${k === "aksam" && r.nightStart ? ` <span class="muted small">(${esc(r.nightStart)} - ${esc(r.end)})</span>` : ""}<p class="small">${byPart(k)}</p></div>`).join("")}</div>
+      <p class="muted small">${T("Kuralı Ayarlar'dan değiştirebilirsin. Kurala uymayan gönderiler Bildirimler'de görünür.")}</p></div>`;
+  }
+  views.strateji = () => `${ruleBox()}<p class="muted small">${T("Yazdıkların, alandan çıkınca kendiliğinden kaydedilir.")}</p>
     <div class="grid g2">${STRATEGY.map(([k, t, hint]) => `<div class="box note"><h2 class="sec">${esc(T(t))}</h2><textarea data-note="strategy-${k}" data-title="${esc(t)}" placeholder="${esc(T(hint))}">${esc(get("strategy-" + k)?.data?.body || "")}</textarea></div>`).join("")}</div>`;
 
   views.lead = () => {
@@ -753,6 +834,7 @@
       <li><b>${T("Üretilecek")}:</b> ${T("Görsel ya da video üretimi bekliyor.")}</li>
       <li><b>${T("Üretildi, kurguda")}:</b> ${T("Üretim bitti, kurgu sürüyor.")}</li>
       <li><b>${T("Kurgulandı, hazır")}:</b> ${T("Paylaşıma hazır. Kapak görselini eklemeyi unutma.")}</li>
+      <li><b>${T("Zamanlandı")}:</b> ${T("Onaylandı, paylaşım saatine kuruldu.")}</li>
       <li><b>${T("Yayında")}:</b> ${T("Paylaşıldı. Gönderi linkini ekle.")}</li>
     </ol></div>
     <div><h2 class="sec">${T("Yorum kelimesi ve DM")}</h2><p>${T("Gönderiye bir yorum kelimesi ve gönderilecek link yazarsın. Panel bunları saklar ve otomasyon kurulmadıysa seni uyarır. DM'i gönderen ayrı bir Instagram aracıdır; panel kendisi mesaj göndermez.")}</p></div>
@@ -777,6 +859,13 @@
         <h2 class="sec" style="margin-top:.4rem">${T("Karışım hedefi (%)")}</h2>
         <div class="form">${TYPES.filter(([k]) => k !== "diger").map(([k, l]) => `<label class="f">${esc(T(l))}<input type="number" min="0" max="100" data-mix="${k}" value="${esc((s.mix || {})[k] ?? 0)}"></label>`).join("")}</div>
         <div><button class="btn" id="saveSettings">${T("Ayarları kaydet")}</button></div>
+      </div>
+      <div class="box grid" style="gap:.7rem"><h2 class="sec">${T("Yayın kuralı")}</h2>
+        <div class="form"><label class="f">${T("İlk paylaşım")}<input type="time" id="rStart" value="${esc(rules().start)}"></label><label class="f">${T("Son paylaşım sınırı")}<input type="time" id="rEnd" value="${esc(rules().end)}"></label>
+        <label class="f">${T("Aralık (dakika)")}<input type="number" min="5" max="600" id="rGap" value="${esc(rules().gap || "")}"></label><label class="f">${T("Sabah dilimi bitişi")}<input type="time" id="rMorning" value="${esc(rules().morningEnd)}"></label>
+        <label class="f">${T("Akşam dilimi başlangıcı")}<input type="time" id="rNight" value="${esc(rules().nightStart)}"></label></div>
+        <label class="f">${T("Temalar (her satıra bir tema: Tema | sabah, aksam ya da serbest)")}<textarea id="rThemes">${esc((rules().themes || []).map((x) => x.name + " | " + (x.slot || "serbest")).join("\n"))}</textarea></label>
+        <div><button class="btn" id="saveRules">${T("Kuralı kaydet")}</button></div>
       </div>
       <div class="box grid" style="gap:.7rem"><h2 class="sec">${T("Yedek")}</h2>
         <p class="small">${T("Tüm panel verisini (gönderiler, fikirler, kapaklar) tek dosya olarak indir ya da bir yedeği geri yükle.")}</p>
@@ -841,6 +930,8 @@
       <div class="form">
         <label class="f wide">${T("Başlık")}<input type="text" name="title" value="${esc(d.title)}" placeholder="${T("Kısa, kendine not gibi")}"></label>
         ${f("date", "Tarih", "date")}${f("time", "Saat", "time")}
+        ${slots().length ? `<div class="f wide"><span>${T("Saat dilimleri")}</span><div class="slotchips">${slots().map((x) => `<button type="button" class="slot p-${partOf(x)}" data-slot="${x}">${x}</button>`).join("")}</div></div>` : ""}
+        ${(rules().themes || []).length ? `<label class="f">${T("Tema")}<select name="theme"><option value="">-</option>${rules().themes.map((x) => `<option value="${esc(x.name)}" ${x.name === d.theme ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>` : ""}
         ${f("type", "Tür", "select", TYPES)}${f("format", "Format", "select", FORMATS)}
         ${f("series", "Seri", "series")}
         <label class="f"><span>${T("Onay")}</span><span class="checks"><label><input type="checkbox" name="approval" ${d.approval ? "checked" : ""}> ${T("Onay bekliyor")}</label></span></label>
@@ -871,6 +962,7 @@
       out.productions = $$("#prods .prod").map((r) => ({ tool: $("[data-pr=tool]", r).value, url: $("[data-pr=url]", r).value.trim(), preview: $("[data-pr=preview]", r).value.trim(), note: $("[data-pr=note]", r).value.trim() })).filter((x) => x.url || x.preview || x.note);
       return out;
     };
+    $$("#pform [data-slot]").forEach((b) => (b.onclick = () => { $("#pform [name=time]").value = b.dataset.slot; }));
     $("#prodAdd").onclick = () => $("#prods").insertAdjacentHTML("beforeend", prodRow({ tool: "higgsfield" }));
     $("#prods").addEventListener("click", (ev) => { const b = ev.target.closest("[data-prdel]"); if (b) b.closest(".prod").remove(); });
     $("#pcancel").onclick = closeModal;
@@ -996,6 +1088,16 @@
   $("#newPost").onclick = () => editPost(null, {});
   $("#menuBtn").onclick = () => { const s = $("#side"); const open = !s.classList.contains("open"); s.classList.toggle("open", open); $("#menuBtn").setAttribute("aria-expanded", open); };
   $("#side").addEventListener("click", (e) => { if (e.target.closest("a")) $("#side").classList.remove("open"); });
+
+  document.addEventListener("click", async (e) => {
+    if (e.target.id !== "saveRules") return;
+    const themes = $("#rThemes").value.split("\n").map((l) => l.split("|")).filter((x) => x[0].trim()).map(([n, sl]) => {
+      const v = String(sl || "").trim().toLowerCase().replace("akşam", "aksam");
+      return { name: n.trim(), slot: ["sabah", "aksam"].includes(v) ? v : "serbest" };
+    });
+    const data = { ...(get("rules")?.data || {}), start: $("#rStart").value, end: $("#rEnd").value, gap: Number($("#rGap").value) || 0, morningEnd: $("#rMorning").value, nightStart: $("#rNight").value, themes };
+    if (await save("rules", "settings", data)) { toast(T("Kural kaydedildi")); render(); }
+  });
 
   document.addEventListener("click", async (e) => {
     if (e.target.id !== "saveSettings") return;
