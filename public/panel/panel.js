@@ -30,7 +30,9 @@
     ["kurulacak", "Kurulacak"],
     ["hazir", "Kuruldu"],
   ];
-  const PLATFORMS = [
+  // Panelde görünen platformlar. Gizlenenlerin (TikTok, YouTube Shorts, Threads, LinkedIn) verisi silinmez.
+  const PLATFORMS_VISIBLE = ["instagram", "pinterest"];
+  const PLATFORMS_ALL = [
     ["instagram", "Instagram"],
     ["tiktok", "TikTok"],
     ["youtube", "YouTube Shorts"],
@@ -38,6 +40,7 @@
     ["linkedin", "LinkedIn"],
     ["pinterest", "Pinterest"],
   ];
+  const PLATFORMS = PLATFORMS_ALL.filter(([k]) => PLATFORMS_VISIBLE.includes(k));
   const LIB_CATS = ["Referans", "Karakter", "Mekan", "Obje", "Kıyafet", "Prompt", "Müzik", "Şablon", "Diğer"];
   const LEAD_STATUS = [
     ["taslak", "Taslak"],
@@ -408,6 +411,10 @@
       "Eşleşen yorum kelimesi: {kw}. Önerilen link: {link}": "Matching comment keyword: {kw}. Suggested link: {link}",
       "Ek: {t}": "Attachment: {t}",
       "Tümünü okundu yap": "Mark all as read",
+      "%{p} · hedef yok": "{p}% · no target",
+      "Hedef yok": "No target",
+      "Story'ler ve reddedilen gönderiler sayılmaz. Toplam {n} gönderi.": "Stories and rejected posts aren't counted. {n} posts in total.",
+      "Boş bıraktığın türün hedefi yoktur; çubukta sadece gerçek payı görünür.": "A type you leave empty has no target; the bar shows only its actual share.",
       "Seçimi bitir": "Done selecting",
       "Haftayı seç": "Select week",
       "Günü seç": "Select day",
@@ -682,14 +689,15 @@
 
   function mixHtml(date) {
     const key = `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
-    const ps = posts().filter((p) => (p.data.date || "").startsWith(key) && p.data.format !== "story");
+    const ps = posts().filter((p) => (p.data.date || "").startsWith(key) && p.data.format !== "story" && (decisionOf(p.data) !== "reddedildi" || p.data.stage === "yayinda"));
     const total = ps.length;
     const target = settings().mix || {};
     if (!total) return `<p class="muted small">${T("Bu ay için planlı gönderi yok. Hedef: vitrin %{a}, nasıl yaptım %{b}, gündem %{c}.", { a: target.vitrin ?? 0, b: target.nasil ?? 0, c: target.gundem ?? 0 })}</p>`;
     return `<div class="mix">${TYPES.filter(([k]) => k !== "diger").map(([k, l]) => {
-      const n = ps.filter((p) => p.data.type === k).length; const pct = Math.round((n / total) * 100); const tg = Number(target[k] || 0);
-      return `<div><div class="lab"><span>${esc(T(l))} · ${T("{n} gönderi", { n })}</span><span>${T("%{p} / hedef %{t}", { p: pct, t: tg })}</span></div><div class="bar2"><i style="width:${pct}%"></i><u style="left:${Math.min(tg, 100)}%"></u></div></div>`;
-    }).join("")}<p class="muted small">${T("Story'ler sayılmaz. Toplam {n} gönderi.", { n: total })}</p></div>`;
+      const n = ps.filter((p) => p.data.type === k).length; const pct = Math.round((n / total) * 100);
+      const has = target[k] !== undefined && target[k] !== null && target[k] !== ""; const tg = has ? Number(target[k]) : 0;
+      return `<div><div class="lab"><span>${esc(T(l))} · ${T("{n} gönderi", { n })}</span><span>${has ? T("%{p} / hedef %{t}", { p: pct, t: tg }) : T("%{p} · hedef yok", { p: pct })}</span></div><div class="bar2"><i style="width:${pct}%"></i>${has ? `<u style="left:${Math.min(tg, 100)}%"></u>` : ""}</div></div>`;
+    }).join("")}<p class="muted small">${T("Story'ler ve reddedilen gönderiler sayılmaz. Toplam {n} gönderi.", { n: total })}</p></div>`;
   }
 
   views.takvim = () => {
@@ -1012,7 +1020,8 @@
         <label class="f">${T("Seriler (virgülle ayır)")}<input type="text" id="setSeries" value="${esc((s.series || []).join(", "))}"></label>
         <label class="f">${T("Varsayılan paylaşım saati")}<input type="time" id="setTime" value="${esc(s.defaultTime || "")}"></label>
         <h2 class="sec" style="margin-top:.4rem">${T("Karışım hedefi (%)")}</h2>
-        <div class="form">${TYPES.filter(([k]) => k !== "diger").map(([k, l]) => `<label class="f">${esc(T(l))}<input type="number" min="0" max="100" data-mix="${k}" value="${esc((s.mix || {})[k] ?? 0)}"></label>`).join("")}</div>
+        <div class="form">${TYPES.filter(([k]) => k !== "diger").map(([k, l]) => `<label class="f">${esc(T(l))}<input type="number" min="0" max="100" data-mix="${k}" value="${esc((s.mix || {})[k] ?? "")}" placeholder="${T("Hedef yok")}"></label>`).join("")}</div>
+        <p class="muted small">${T("Boş bıraktığın türün hedefi yoktur; çubukta sadece gerçek payı görünür.")}</p>
         <div><button class="btn" id="saveSettings">${T("Ayarları kaydet")}</button></div>
       </div>
       <div class="box grid" style="gap:.7rem"><h2 class="sec">${T("Yayın kuralı")}</h2>
@@ -1117,7 +1126,7 @@
     const collect = () => {
       const out = { ...applyChange(d, { decision, stage: stage !== d.stage ? stage : undefined }), coverImg };
       for (const el of $$("#pform [name]")) out[el.name] = el.type === "checkbox" ? el.checked : el.value.trim();
-      out.platforms = {}; for (const el of $$("#pform [data-pl]")) out.platforms[el.dataset.pl] = el.checked;
+      out.platforms = { ...(d.platforms || {}) }; for (const el of $$("#pform [data-pl]")) out.platforms[el.dataset.pl] = el.checked;
       out.productions = $$("#prods .prod").map((r) => ({ tool: $("[data-pr=tool]", r).value, url: $("[data-pr=url]", r).value.trim(), preview: $("[data-pr=preview]", r).value.trim(), note: $("[data-pr=note]", r).value.trim() })).filter((x) => x.url || x.preview || x.note);
       return out;
     };
@@ -1299,7 +1308,7 @@
   document.addEventListener("click", async (e) => {
     if (e.target.id !== "saveSettings") return;
     const series = $("#setSeries").value.split(",").map((x) => x.trim()).filter(Boolean);
-    const mix = {}; for (const el of $$("[data-mix]")) mix[el.dataset.mix] = Number(el.value || 0);
+    const mix = {}; for (const el of $$("[data-mix]")) if (el.value.trim() !== "") mix[el.dataset.mix] = Number(el.value);
     const sum = Object.values(mix).reduce((a, b) => a + b, 0);
     if (await save("settings", "settings", { series, defaultTime: $("#setTime").value, mix })) toast(sum === 100 ? T("Ayarlar kaydedildi") : T("Kaydedildi. Karışım toplamı %{n}, 100 olması iyi olur.", { n: sum }));
   });
