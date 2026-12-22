@@ -9,8 +9,8 @@
     ["cekilecek", "Üretilecek"],
     ["kurguda", "Üretildi, kurguda"],
     ["hazir", "Kurgulandı, hazır"],
-    ["planlandi", "Zamanlandı"],
-    ["yayinda", "Yayında"],
+    ["planlandi", "Planlandı"],
+    ["yayinda", "Paylaşıldı"],
   ];
   const TYPES = [
     ["poster", "Poster"],
@@ -358,6 +358,13 @@
       "Claude'un önerisi": "Claude's suggestion",
       "Öneriyi taslağa al": "Use as draft",
       "Kabul edildi": "Accepted",
+      "Planlandı": "Scheduled",
+      "Paylaşıldı": "Published",
+      "paylaşıldı": "published",
+      "Onaylandı": "Approved",
+      "Onaylandı, paylaşım saatini bekliyor. Gönderide Onaylandı'yı seçince kart buraya geçer.": "Approved and waiting for its posting time. Picking Approved on a post moves the card here.",
+      "Instagram'da yayında. Gönderi linkini ekle.": "Live on Instagram. Add the post link.",
+      "Onay vermediğin gönderi. Kartta kalır, paylaşılmaz.": "A post you didn't approve. It stays on the board and isn't posted.",
       "Reddedildi": "Rejected",
       "Claude'un hazırladığı yeni kayıtlar ve değişiklikler. Sen kabul edene kadar hiçbir şey panele işlenmez.": "New entries and changes Claude prepared. Nothing is added to the panel until you accept it.",
       "Değişiklik: {t}": "Change: {t}",
@@ -502,7 +509,18 @@
   // ---------- Gönderi yardımcıları ----------
   const posts = () => list("post").sort((a, b) => ((a.data.date || "9999") + (a.data.time || "")).localeCompare((b.data.date || "9999") + (b.data.time || "")));
   const postsOn = (day) => posts().filter((p) => p.data.date === day);
-  const isLate = (p) => p.data.date && p.data.date < todayStr() && p.data.stage !== "yayinda";
+  // Onay kararı: bekliyor | onaylandi | reddedildi. Eski kayıtlardaki "approval" alanından türetilir.
+  const DECISIONS = [["bekliyor", "Onay bekliyor"], ["onaylandi", "Onaylandı"], ["reddedildi", "Reddedildi"]];
+  const decisionOf = (d) => d.decision || (d.approval ? "bekliyor" : (d.stage === "planlandi" || d.stage === "yayinda" ? "onaylandi" : "bekliyor"));
+  // Kartta görünen durum: Paylaşıldı, Reddedildi, Onay bekliyor, Planlandı.
+  function statusOf(d) {
+    if (d.stage === "yayinda") return ["paylasildi", "Paylaşıldı"];
+    const dec = decisionOf(d);
+    if (dec === "reddedildi") return ["reddedildi", "Reddedildi"];
+    if (dec === "bekliyor") return ["bekliyor", "Onay bekliyor"];
+    return ["planlandi", "Planlandı"];
+  }
+  const isLate = (p) => p.data.date && p.data.date < todayStr() && p.data.stage !== "yayinda" && decisionOf(p.data) !== "reddedildi";
   function coverHtml(p, cls = "") {
     const d = p.data;
     const img = d.coverImg ? `<img src="/api/panel/img/${esc(d.coverImg)}" alt="" loading="lazy">` : "";
@@ -511,13 +529,14 @@
   function pcard(p, opts = {}) {
     const d = p.data;
     const late = isLate(p) ? `<span class="chip warn">${T("Gecikti")}</span>` : "";
-    const appr = d.approval ? `<span class="chip warn">${T("Onay bekliyor")}</span>` : "";
+    const [sk, sl] = statusOf(d);
+    const early = !["planlandi", "yayinda"].includes(d.stage);
     return `<button class="pcard t-${esc(d.type || "diger")}" data-open="${esc(p.id)}">
       ${opts.thumb ? coverHtml(p, "thumb") : ""}
       <span class="pt">${esc(d.title || T("Adsız gönderi"))}</span>
       <span class="meta">${d.time ? `<b>${esc(d.time)}</b>` : ""}<span>${esc(label(FORMATS, d.format))}</span>${d.series ? `<span>· ${esc(d.series)}</span>` : ""}</span>
       ${d.theme ? `<span class="meta"><span class="chip theme">${esc(d.theme)}</span></span>` : ""}
-      <span class="meta"><span class="chip st-${esc(d.stage)}">${esc(label(STAGES, d.stage))}</span>${late}${appr}${(d.productions || []).length ? `<span class="chip">${T("{n} üretim", { n: d.productions.length })}</span>` : ""}</span>
+      <span class="meta">${early ? `<span class="chip st-${esc(d.stage)}">${esc(label(STAGES, d.stage))}</span>` : ""}<span class="chip ds-${sk}">${esc(T(sl))}</span>${late}${(d.productions || []).length ? `<span class="chip">${T("{n} üretim", { n: d.productions.length })}</span>` : ""}</span>
     </button>`;
   }
 
@@ -538,7 +557,8 @@
       if (isLate(p)) out.push({ p, level: "warn", text: T("Tarihi geçti, hala \"{stage}\" aşamasında.", { stage: label(STAGES, d.stage) }) });
       else if (d.date === t && d.stage !== "yayinda" && d.stage !== "hazir" && d.stage !== "planlandi") out.push({ p, level: "warn", text: T("Bugün paylaşılacak ama hazır değil.") });
       else if (d.date === tomorrow && !String(d.caption || "").trim()) out.push({ p, level: "info", text: T("Yarın paylaşılacak, caption boş.") });
-      if (d.approval) out.push({ p, level: "info", text: T("Onay bekliyor.") });
+      if (decisionOf(d) === "reddedildi") continue;
+      if (decisionOf(d) === "bekliyor") out.push({ p, level: "info", text: T("Onay bekliyor.") });
       if (d.time && d.stage !== "yayinda") {
         const r = rules(); const part = partOf(d.time, r);
         if (part === "disari") out.push({ p, level: "warn", text: T("Saat paylaşım aralığının dışında ({a} - {b}).", { a: r.start, b: r.end }) });
@@ -572,7 +592,7 @@
     const todays = postsOn(t);
     const next = [1, 2, 3].map((i) => ymd(addDays(new Date(), i)));
     const all = posts();
-    const waiting = all.filter((p) => p.data.approval);
+    const waiting = all.filter((p) => p.data.stage !== "yayinda" && decisionOf(p.data) === "bekliyor");
     const late = all.filter(isLate);
     const counts = STAGES.map(([k, l]) => [T(l), all.filter((p) => p.data.stage === k).length]);
     const todayHtml = todays.length ? todays.map((p) => {
@@ -590,7 +610,7 @@
         <a class="box stat orange" href="#/bildirimler" style="text-decoration:none"><b>${waiting.length}</b><span>${T("onay bekleyen")}</span></a>
         <a class="box stat ink" href="#/bildirimler" style="text-decoration:none"><b>${late.length}</b><span>${T("geciken")}</span></a>
         <div class="box stat"><b>${all.filter((p) => p.data.stage === "hazir").length}</b><span>${T("yayına hazır")}</span></div>
-        <div class="box stat"><b>${all.filter((p) => p.data.stage === "yayinda").length}</b><span>${T("yayında")}</span></div>
+        <div class="box stat"><b>${all.filter((p) => p.data.stage === "yayinda").length}</b><span>${T("paylaşıldı")}</span></div>
       </section>
       <section><h2 class="sec">${T("Sonraki 3 gün")}</h2><div class="grid g3">${next.map((d) => `<div class="day"><h3><span>${esc(niceDate(d))}</span></h3>${postsOn(d).map((p) => pcard(p)).join("") || `<p class="muted small">${T("Boş")}</p>`}<button class="add" data-new="${d}">${T("+ Ekle")}</button></div>`).join("")}</div></section>
       <section class="grid g2">
@@ -838,8 +858,9 @@
       <li><b>${T("Üretilecek")}:</b> ${T("Görsel ya da video üretimi bekliyor.")}</li>
       <li><b>${T("Üretildi, kurguda")}:</b> ${T("Üretim bitti, kurgu sürüyor.")}</li>
       <li><b>${T("Kurgulandı, hazır")}:</b> ${T("Paylaşıma hazır. Kapak görselini eklemeyi unutma.")}</li>
-      <li><b>${T("Zamanlandı")}:</b> ${T("Onaylandı, paylaşım saatine kuruldu.")}</li>
-      <li><b>${T("Yayında")}:</b> ${T("Paylaşıldı. Gönderi linkini ekle.")}</li>
+      <li><b>${T("Planlandı")}:</b> ${T("Onaylandı, paylaşım saatini bekliyor. Gönderide Onaylandı'yı seçince kart buraya geçer.")}</li>
+      <li><b>${T("Paylaşıldı")}:</b> ${T("Instagram'da yayında. Gönderi linkini ekle.")}</li>
+      <li><b>${T("Reddedildi")}:</b> ${T("Onay vermediğin gönderi. Kartta kalır, paylaşılmaz.")}</li>
     </ol></div>
     <div><h2 class="sec">${T("Yorum kelimesi ve DM")}</h2><p>${T("Gönderiye bir yorum kelimesi ve gönderilecek link yazarsın. Panel bunları saklar ve otomasyon kurulmadıysa seni uyarır. DM'i gönderen ayrı bir Instagram aracıdır; panel kendisi mesaj göndermez.")}</p></div>
     <div><h2 class="sec">${T("Seriler ve türler")}</h2><p>${T("Her gönderinin bir türü (vitrin, nasıl yaptım, gündem) ve istersen bir serisi olur. Serileri Ayarlar'dan değiştirebilirsin. Ana sayfadaki karışım çubuğu bu ayın oranını hedefle karşılaştırır.")}</p></div>
@@ -938,7 +959,7 @@
         ${(rules().themes || []).length ? `<label class="f">${T("Tema")}<select name="theme"><option value="">-</option>${rules().themes.map((x) => `<option value="${esc(x.name)}" ${x.name === d.theme ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>` : ""}
         ${f("type", "Tür", "select", TYPES)}${f("format", "Format", "select", FORMATS)}
         ${f("series", "Seri", "series")}
-        <label class="f"><span>${T("Onay")}</span><span class="checks"><label><input type="checkbox" name="approval" ${d.approval ? "checked" : ""}> ${T("Onay bekliyor")}</label></span></label>
+        <div class="f"><span>${T("Onay")}</span><div class="stages" id="decision">${DECISIONS.map(([k, l]) => `<button type="button" data-decision="${k}" aria-pressed="${decisionOf(d) === k}">${esc(T(l))}</button>`).join("")}</div></div>
       </div>
       <div><span class="small" style="font-weight:600">${T("Aşama")}</span><div class="stages" id="stages">${STAGES.map(([k, l]) => `<button type="button" data-stage="${k}" aria-pressed="${d.stage === k}">${esc(T(l))}</button>`).join("")}</div></div>
       <div class="coverbox"><div id="coverPrev">${coverHtml({ data: { ...d, coverImg } })}</div><div class="grid" style="gap:.5rem;flex:1">
@@ -959,8 +980,13 @@
 
     let stage = d.stage || "fikir";
     $$("#stages button").forEach((b) => (b.onclick = () => { stage = b.dataset.stage; $$("#stages button").forEach((x) => x.setAttribute("aria-pressed", x === b)); }));
+    let decision = decisionOf(d);
+    $$("#decision button").forEach((b) => (b.onclick = () => { decision = b.dataset.decision; $$("#decision button").forEach((x) => x.setAttribute("aria-pressed", x === b)); }));
     const collect = () => {
       const out = { ...d, stage, coverImg };
+      if (decision !== decisionOf(d)) out.decidedAt = Date.now();
+      out.decision = decision; out.approval = decision === "bekliyor";
+      if (decision === "onaylandi" && decision !== decisionOf(d) && stage !== "yayinda") out.stage = "planlandi";
       for (const el of $$("#pform [name]")) out[el.name] = el.type === "checkbox" ? el.checked : el.value.trim();
       out.platforms = {}; for (const el of $$("#pform [data-pl]")) out.platforms[el.dataset.pl] = el.checked;
       out.productions = $$("#prods .prod").map((r) => ({ tool: $("[data-pr=tool]", r).value, url: $("[data-pr=url]", r).value.trim(), preview: $("[data-pr=preview]", r).value.trim(), note: $("[data-pr=note]", r).value.trim() })).filter((x) => x.url || x.preview || x.note);

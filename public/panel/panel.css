@@ -177,3 +177,5 @@ h2,h3,p,a,span,b,td{overflow-wrap:anywhere}
 .slot{font:inherit;font-size:.8rem;padding:.2rem .5rem;border-radius:999px;border:1px solid #ccc;background:#fff;cursor:pointer}
 span.slot{cursor:default}
 .slot.p-sabah{background:#fde9c2;border-color:#e8c27a}.slot.p-aksam{background:#d9d4f0;border-color:#a99fd8}
+.chip.ds-bekliyor{background:#ffe2c2;color:#8a3d00}.chip.ds-planlandi{background:#cfe0f5}.chip.ds-paylasildi{background:var(--ink);color:var(--cream)}.chip.ds-reddedildi{background:#f3d0d0;color:#7a1f1f;text-decoration:line-through}
+#decision button[data-decision="onaylandi"][aria-pressed="true"]{background:#d8efcf}#decision button[data-decision="reddedildi"][aria-pressed="true"]{background:#f3d0d0}

@@ -57,7 +57,9 @@ function summary(items) {
   const dms = by("dm").filter((m) => !m.data.read && !m.data.outgoing).sort((a, b) => (b.data.time || 0) - (a.data.time || 0));
   const notes = by("cnote").filter((n) => n.data.status === "yeni" && n.data.from !== "claude").sort((a, b) => (a.data.created || 0) - (b.data.created || 0));
   const upcoming = by("post").filter((p) => p.data.date && p.data.date >= today && p.data.date <= week).sort((a, b) => (a.data.date + (a.data.time || "")).localeCompare(b.data.date + (b.data.time || "")));
-  const waiting = by("post").filter((p) => p.data.approval);
+  const decisionOf = (d) => d.decision || (d.approval ? "bekliyor" : (d.stage === "planlandi" || d.stage === "yayinda" ? "onaylandi" : "bekliyor"));
+  const waiting = by("post").filter((p) => p.data.stage !== "yayinda" && decisionOf(p.data) === "bekliyor");
+  const decided = by("post").filter((p) => p.data.decidedAt && p.data.decidedAt >= Date.now() - 7 * 864e5 && decisionOf(p.data) !== "bekliyor").sort((a, b) => b.data.decidedAt - a.data.decidedAt);
   const one = (s) => String(s || "").replace(/\s+/g, " ").slice(0, 280);
   const lines = [
     "# Panel özeti",
@@ -75,6 +77,9 @@ function summary(items) {
     "",
     `## Onay bekleyen gönderiler (${waiting.length})`,
     ...waiting.map((p) => `- ${p.id} · ${p.data.date || "tarihsiz"} · ${one(p.data.title)}`),
+    "",
+    `## Atakan'ın onay kararları, son 7 gün (${decided.length})`,
+    ...decided.map((p) => `- ${fmt(p.data.decidedAt)} · ${decisionOf(p.data) === "onaylandi" ? "ONAYLANDI" : "REDDEDİLDİ"} · ${p.id} · ${p.data.date || "tarihsiz"} ${p.data.time || ""} · ${one(p.data.title)}`),
     "",
   ];
   return lines.join("\n");
