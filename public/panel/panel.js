@@ -363,6 +363,8 @@
       "Değişiklik: {t}": "Change: {t}",
       "Yeni kayıt": "New entry",
       "Kabul et": "Accept",
+      "Tümünü kabul et ({n})": "Accept all ({n})",
+      "{n} öneri işlendi": "{n} suggestions applied",
       "Reddet": "Reject",
       "Claude'dan henüz bir şey gelmedi.": "Nothing from Claude yet.",
       "Claude köprüsü": "Claude bridge",
@@ -792,12 +794,14 @@
   }
   views.gelenler = () => {
     const props = list("proposal").sort((a, b) => ((a.data.status || "bekliyor") === "bekliyor" ? 0 : 1) - ((b.data.status || "bekliyor") === "bekliyor" ? 0 : 1) || (b.data.created || 0) - (a.data.created || 0));
-    return `<p class="muted small">${T("Claude'un hazırladığı yeni kayıtlar ve değişiklikler. Sen kabul edene kadar hiçbir şey panele işlenmez.")}</p>
+    const waiting = props.filter((m) => (m.data.status || "bekliyor") === "bekliyor").length;
+    return `<div class="row"><p class="muted small" style="flex:1">${T("Claude'un hazırladığı yeni kayıtlar ve değişiklikler. Sen kabul edene kadar hiçbir şey panele işlenmez.")}</p>${waiting > 1 ? `<button class="btn sm" id="propAll">${T("Tümünü kabul et ({n})", { n: waiting })}</button>` : ""}</div>
       <div class="list">${props.map((m) => {
         const d = m.data; const target = d.targetId ? get(d.targetId) : null; const st = d.status || "bekliyor";
         return `<div class="item"><div style="flex:1;min-width:0" class="grid">
           <div class="row"><span class="chip ${st === "bekliyor" ? "warn" : st === "kabul" ? "ok" : ""}">${esc(label(PROP_ST, st))}</span><span class="chip">${esc(T(KIND_NAMES[d.kind] || d.kind || "?"))}</span><span class="small">${target ? T("Değişiklik: {t}", { t: esc(target.data.title || target.data.name || target.id) }) : T("Yeni kayıt")}</span><span class="muted small">${esc(new Date(d.created || m.updated).toLocaleString(LANG === "en" ? "en-US" : "tr-TR"))}</span></div>
           ${d.summary ? `<p style="white-space:pre-wrap">${esc(d.summary)}</p>` : ""}
+          ${d.data && d.data.coverImg ? `<img src="/api/panel/img/${esc(d.data.coverImg)}" alt="" loading="lazy" style="width:96px;border-radius:6px">` : ""}
           ${propFields(d.data)}
         </div><div class="acts" style="flex-direction:column">${st === "bekliyor" ? `<button class="btn sm" data-prop-ok="${esc(m.id)}">${T("Kabul et")}</button><button class="btn sm ghost" data-prop-no="${esc(m.id)}">${T("Reddet")}</button>` : ""}<button class="btn sm ghost" data-prop-del="${esc(m.id)}">${T("Sil")}</button></div></div>`;
       }).join("") || `<div class="empty">${T("Claude'dan henüz bir şey gelmedi.")}</div>`}</div>`;
@@ -1054,7 +1058,7 @@
   });
 
   document.addEventListener("click", async (e) => {
-    const t = e.target.closest("[data-tf],#cnoteSave,[data-cnote-done],[data-cnote-del],[data-dm-read],[data-dm-copy],#dmAllRead,[data-dm-take],[data-prop-ok],[data-prop-no],[data-prop-del],#bridgeSync");
+    const t = e.target.closest("[data-tf],#cnoteSave,[data-cnote-done],[data-cnote-del],[data-dm-read],[data-dm-copy],#dmAllRead,[data-dm-take],#propAll,[data-prop-ok],[data-prop-no],[data-prop-del],#bridgeSync");
     if (!t) return;
     if (t.dataset.tf !== undefined) { state.toolFilter = t.dataset.tf; render(); }
     else if (t.id === "cnoteSave") {
@@ -1066,10 +1070,19 @@
     else if (t.dataset.dmRead) { const m = get(t.dataset.dmRead); if (m && await save(m.id, "dm", { ...m.data, read: true })) render(); }
     else if (t.dataset.dmCopy) copy(get(t.dataset.dmCopy)?.data?.draft);
     else if (t.dataset.dmTake) { const m = get(t.dataset.dmTake); if (m && await save(m.id, "dm", { ...m.data, draft: m.data.suggested })) render(); }
+    else if (t.id === "propAll") {
+      t.disabled = true; let n = 0;
+      for (const m of list("proposal").filter((x) => (x.data.status || "bekliyor") === "bekliyor").sort((a, b) => (a.data.created || 0) - (b.data.created || 0))) {
+        const d = m.data; const target = d.targetId ? get(d.targetId) : null;
+        const ok = target ? await save(target.id, target.kind, { ...target.data, ...d.data }) : await save(d.newId && !get(d.newId) ? d.newId : uid(d.kind), d.kind, { ...d.data });
+        if (ok && await save(m.id, "proposal", { ...d, status: "kabul" })) n++;
+      }
+      toast(T("{n} öneri işlendi", { n })); render();
+    }
     else if (t.dataset.propOk) {
       const m = get(t.dataset.propOk); if (!m) return;
       const d = m.data; const target = d.targetId ? get(d.targetId) : null;
-      const ok = target ? await save(target.id, target.kind, { ...target.data, ...d.data }) : await save(uid(d.kind), d.kind, { ...d.data });
+      const ok = target ? await save(target.id, target.kind, { ...target.data, ...d.data }) : await save(d.newId && !get(d.newId) ? d.newId : uid(d.kind), d.kind, { ...d.data });
       if (ok && await save(m.id, "proposal", { ...d, status: "kabul" })) { toast(T("İşlendi")); render(); }
     }
     else if (t.dataset.propNo) { const m = get(t.dataset.propNo); if (m && await save(m.id, "proposal", { ...m.data, status: "red" })) render(); }

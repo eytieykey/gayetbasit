@@ -97,11 +97,15 @@ function toActions(obj, items) {
     } else if (a.type === "dm-draft" && ID_RE.test(String(a.dmId)) && byId.get(a.dmId)?.kind === "dm") {
       const m = byId.get(a.dmId);
       out.push({ id: m.id, kind: "dm", data: { ...m.data, suggested: text(a.draft, 2000) } });
-    } else if (a.type === "upsert" && KINDS_EDITABLE.has(a.kind) && a.data && typeof a.data === "object") {
-      const target = ID_RE.test(String(a.id || "")) ? a.id : "";
+    } else if (a.type === "upsert" && (KINDS_EDITABLE.has(a.kind) || (a.kind === "settings" && a.id === "rules")) && a.data && typeof a.data === "object" && !Array.isArray(a.data)) {
+      const validId = ID_RE.test(String(a.id || "")) && a.id !== "bridge" && a.id !== "settings";
+      const cur = validId ? byId.get(a.id) : null;
+      if (cur && cur.kind !== a.kind) continue;
+      const target = cur ? a.id : "";
+      const newId = !cur && validId ? a.id : "";
       const size = JSON.stringify(a.data).length;
       if (size > 100000) continue;
-      out.push({ id: "prop_" + crypto.randomUUID().replace(/-/g, "").slice(0, 16), kind: "proposal", data: { kind: a.kind, targetId: target, data: a.data, summary: text(a.summary, 500), status: "bekliyor", created: Date.now() } });
+      out.push({ id: "prop_" + crypto.randomUUID().replace(/-/g, "").slice(0, 16), kind: "proposal", data: { kind: a.kind, targetId: target, newId, data: a.data, summary: text(a.summary, 500), status: "bekliyor", created: Date.now() } });
     }
   }
   return out;
@@ -122,7 +126,22 @@ export async function runBridge(env) {
   try {
     let { items } = await (await call("data")).json();
 
-    // 1) Claude'dan gelen dosyaları al.
+    // 1a) Claude'dan gelen görseller (claude/gelen/img/<kimlik>.jpg|png|webp, en fazla 1 MB).
+    const imgDir = await api.get("claude/gelen/img");
+    const IMG_EXT = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
+    for (const f of (Array.isArray(imgDir) ? imgDir : []).filter((x) => x.type === "file").slice(0, MAX_FILES)) {
+      const m = /^([A-Za-z0-9_-]{1,64})\.(jpg|jpeg|png|webp)$/i.exec(f.name);
+      const file = await api.get(f.path);
+      if (m && file && file.content) {
+        const bin = atob(String(file.content).replace(/\s/g, ""));
+        const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const res = await call("img/" + m[1], { method: "PUT", headers: { "content-type": IMG_EXT[m[2].toLowerCase()] }, body: bytes });
+        if (res.ok) imported++;
+      }
+      if (file) await api.del(f.path, `Panel aldı: ${f.name}`, file.sha);
+    }
+
+    // 1b) Claude'dan gelen kayıt dosyaları.
     const dir = await api.get("claude/gelen");
     const files = (Array.isArray(dir) ? dir : []).filter((f) => f.type === "file" && f.name.endsWith(".json")).slice(0, MAX_FILES);
     for (const f of files) {
