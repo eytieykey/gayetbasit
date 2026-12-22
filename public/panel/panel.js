@@ -407,7 +407,39 @@
       "Taslağı kopyala": "Copy draft",
       "Eşleşen yorum kelimesi: {kw}. Önerilen link: {link}": "Matching comment keyword: {kw}. Suggested link: {link}",
       "Ek: {t}": "Attachment: {t}",
-      "Tümünü okundu yap": "Mark all as read"
+      "Tümünü okundu yap": "Mark all as read",
+      "Seçimi bitir": "Done selecting",
+      "Haftayı seç": "Select week",
+      "Günü seç": "Select day",
+      "Kartlara dokunarak seç, bir günün tamamı için gün başlığındaki \"Günü seç\" düğmesine bas. İşlem alttaki çubuktan yapılır.": "Tap cards to select them, or press \"Select day\" under a day's header for the whole day. Act from the bar at the bottom.",
+      "{n} seçili": "{n} selected",
+      "Onayla": "Approve",
+      "Onay bekliyor'a al": "Set to awaiting approval",
+      "Aşamayı değiştir": "Change stage",
+      "Seçimi temizle": "Clear selection",
+      "{n} gönderi güncellendi": "{n} posts updated",
+      "{n} paylaşılmış gönderi atlandı": "{n} published posts skipped",
+      "{n} gönderi reddedilsin mi? İstediğin zaman geri alabilirsin.": "Reject {n} posts? You can undo it any time.",
+      "Tüm seriler": "All series",
+      "Tüm temalar": "All themes",
+      "Buraya taşıdığın kart onaylanmış sayılır.": "A card you move here counts as approved.",
+      "Instagram kontrolü kartları 5 dakikada bir buraya kendisi taşır.": "The Instagram check moves cards here by itself every 5 minutes.",
+      "ve {n} eski paylaşım daha": "and {n} older posts",
+      "Onay vermediğin gönderiler. Kartı açıp Onay bekliyor'a alırsan panoya döner.": "Posts you didn't approve. Open a card and set it to awaiting approval to put it back on the board.",
+      "Kartı oklarla bir sonraki aşamaya taşı. Paylaşıldı'ya Instagram kontrolü taşır; elle yaptığın değişiklik her zaman önce gelir.": "Move a card to the next stage with the arrows. The Instagram check moves cards to Published; a change you make by hand always comes first.",
+      "Yaklaşanlar": "Upcoming",
+      "Bu filtrede gönderi yok.": "No posts in this filter.",
+      "Instagram en fazla 2200 karakter kabul eder.": "Instagram accepts at most 2,200 characters.",
+      "Instagram en fazla 30 etiket kabul eder.": "Instagram accepts at most 30 hashtags.",
+      "Posterdeki cümle:": "Line on the poster:",
+      "{n} karakter · {h} etiket": "{n} characters · {h} hashtags",
+      "Instagram bağlı: paylaşılan gönderiler 5 dakikada bir kendiliğinden Paylaşıldı olur ve linki eklenir. Diğer platformlar henüz bağlı değil; işaretler sadece planındır ve işaretlediğin anda kaydedilir.": "Instagram is connected: published posts turn Published by themselves every 5 minutes and get their link. The other platforms aren't connected yet; the checks are just your plan and are saved as soon as you tick them.",
+      "Instagram'da yayında. Instagram kontrolü kartı 5 dakikada bir kendisi buraya taşır ve linki ekler.": "Live on Instagram. The Instagram check moves the card here by itself every 5 minutes and adds the link.",
+      "Toplu onay": "Bulk approval",
+      "Takvimde \"Seç\" düğmesine bas, kartları ya da bir günün tamamını seç; alttaki çubuktan onayla, reddet ya da aşamayı değiştir. Aynı kurallar geçerli: onaylanan kart Planlandı olur, kararların Claude'a gider.": "On the calendar, press \"Select,\" pick cards or a whole day, then approve, reject or change the stage from the bar at the bottom. The same rules apply: an approved card becomes Scheduled, and your decisions go to Claude.",
+      "Seriler, türler ve temalar": "Series, types and themes",
+      "Her gönderinin bir türü (poster, vitrin, nasıl yaptım, gündem), istersen bir serisi ve bir teması olur. Temalar ve saat dilimleri yayın kuralından gelir; kuralı Ayarlar'dan değiştirebilirsin.": "Every post has a type (poster, showcase, how I made it, trending) and, if you like, a series and a theme. Themes and time slots come from the posting rule; you can change the rule in Settings.",
+      "Panel 5 dakikada bir Claude ile eşitlenir. Claude'un hazırladıkları \"Claude'dan gelenler\"de onayını bekler; senin onay kararların ve notların Claude'a gider.": "The panel syncs with Claude every 5 minutes. What Claude prepares waits for your OK in \"From Claude\"; your approval decisions and notes go to Claude."
   };
   const T = (s, v) => {
     let o = LANG === "en" && EN[s] !== undefined ? EN[s] : s;
@@ -418,7 +450,7 @@
   const months = () => (LANG === "en" ? MONTHS_EN : MONTHS_TR);
 
   // ---------- Durum ----------
-  const state = { items: new Map(), email: null, weekStart: null, monthCursor: null, libFilter: "", feedOnlyIg: true, prodFilter: "" };
+  const state = { items: new Map(), email: null, weekStart: null, monthCursor: null, libFilter: "", feedOnlyIg: true, prodFilter: "", prodTheme: "", textFilter: "yaklasan", platFilter: "yaklasan", selMode: false, sel: new Set() };
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -526,6 +558,28 @@
     if (dec === "bekliyor") return ["bekliyor", "Onay bekliyor"];
     return ["planlandi", "Planlandı"];
   }
+  // Onay ve aşama değişikliği için tek kural (form, toplu işlem, üretim panosu):
+  // Onaylandı -> Planlandı; Planlandı'dan onay geri alınırsa -> Kurgulandı, hazır;
+  // Planlandı'ya taşınan kart onaylanmış sayılır; elle yapılan her aşama değişikliği "Sen" olarak kaydedilir.
+  function applyChange(d, { decision, stage } = {}) {
+    const out = { ...d };
+    const now = Date.now();
+    const prevDec = decisionOf(d);
+    if (stage && stage !== out.stage) out.stage = stage;
+    if (stage === "planlandi" && !decision && prevDec !== "onaylandi") decision = "onaylandi";
+    if (decision) {
+      if (decision !== prevDec) out.decidedAt = now;
+      out.decision = decision; out.approval = decision === "bekliyor";
+      if (decision !== prevDec && out.stage !== "yayinda") {
+        if (decision === "onaylandi" && !stage) out.stage = "planlandi";
+        if (decision !== "onaylandi" && out.stage === "planlandi") out.stage = "hazir";
+      }
+    }
+    if (out.stage !== d.stage) { out.stageBy = "atakan"; out.stageAt = now; }
+    return out;
+  }
+  const seriesList = () => [...new Set([...posts().map((p) => p.data.series).filter(Boolean), ...(settings().series || [])])];
+  const partLabel = (time) => { const k = partOf(time); return k && k !== "disari" ? label(PARTS, k) : ""; };
   const isLate = (p) => p.data.date && p.data.date < todayStr() && p.data.stage !== "yayinda" && decisionOf(p.data) !== "reddedildi";
   function coverHtml(p, cls = "") {
     const d = p.data;
@@ -537,7 +591,8 @@
     const late = isLate(p) ? `<span class="chip warn">${T("Gecikti")}</span>` : "";
     const [sk, sl] = statusOf(d);
     const early = !["planlandi", "yayinda"].includes(d.stage);
-    return `<button class="pcard t-${esc(d.type || "diger")}" data-open="${esc(p.id)}">
+    const pick = opts.pick ? ` data-pick="${esc(p.id)}" aria-pressed="${state.sel.has(p.id)}"` : ` data-open="${esc(p.id)}"`;
+    return `<button class="pcard t-${esc(d.type || "diger")}${opts.pick ? " pickable" : ""}"${pick}>
       ${opts.thumb ? coverHtml(p, "thumb") : ""}
       <span class="pt">${esc(d.title || T("Adsız gönderi"))}</span>
       <span class="meta">${d.time ? `<b>${esc(d.time)}</b>` : ""}<span>${esc(label(FORMATS, d.format))}</span>${d.series ? `<span>· ${esc(d.series)}</span>` : ""}</span>
@@ -642,50 +697,118 @@
     const days = [...Array(7)].map((_, i) => addDays(state.weekStart, i));
     const end = days[6];
     const t = todayStr();
+    const sm = state.selMode;
     return `
       <div class="row"><button class="btn ghost sm" data-week="-1">${T("‹ Önceki")}</button><button class="btn ghost sm" data-week="0">${T("Bu hafta")}</button><button class="btn ghost sm" data-week="1">${T("Sonraki ›")}</button>
-      <span class="kicker">${LANG === "en" ? `${months()[days[0].getMonth()]} ${days[0].getDate()} - ${months()[end.getMonth()]} ${end.getDate()}, ${end.getFullYear()}` : `${days[0].getDate()} ${months()[days[0].getMonth()]} - ${end.getDate()} ${months()[end.getMonth()]} ${end.getFullYear()}`}</span></div>
-      <div class="week">${days.map((d, i) => { const s = ymd(d); return `<div class="day ${s === t ? "is-today" : ""}"><h3><span>${wd()[i]}</span><b>${d.getDate()}</b></h3>${postsOn(s).map((p) => pcard(p, { thumb: true })).join("")}<button class="add" data-new="${s}">${T("+ Ekle")}</button></div>`; }).join("")}</div>
-      <p class="muted small">${T("Tarihsiz gönderiler Üretim sayfasında durur.")}</p>`;
+      <span class="kicker">${LANG === "en" ? `${months()[days[0].getMonth()]} ${days[0].getDate()} - ${months()[end.getMonth()]} ${end.getDate()}, ${end.getFullYear()}` : `${days[0].getDate()} ${months()[days[0].getMonth()]} - ${end.getDate()} ${months()[end.getMonth()]} ${end.getFullYear()}`}</span>
+      <span style="flex:1"></span>${sm ? `<button class="btn ghost sm" data-pickweek="1">${T("Haftayı seç")}</button>` : ""}<button class="btn sm ${sm ? "" : "ghost"}" id="selToggle" aria-pressed="${sm}">${sm ? T("Seçimi bitir") : T("Seç")}</button></div>
+      ${sm ? `<p class="muted small">${T("Kartlara dokunarak seç, bir günün tamamı için gün başlığındaki \"Günü seç\" düğmesine bas. İşlem alttaki çubuktan yapılır.")}</p>` : ""}
+      <div class="week ${sm ? "selecting" : ""}">${days.map((d, i) => { const s = ymd(d); const ps = postsOn(s); return `<div class="day ${s === t ? "is-today" : ""}"><h3><span>${wd()[i]}</span><b>${d.getDate()}</b></h3>${sm && ps.length ? `<button class="daypick" data-pickday="${s}">${T("Günü seç")}</button>` : ""}${ps.map((p) => pcard(p, { thumb: true, pick: sm })).join("")}${sm ? "" : `<button class="add" data-new="${s}">${T("+ Ekle")}</button>`}</div>`; }).join("")}</div>
+      <p class="muted small">${T("Tarihsiz gönderiler Üretim sayfasında durur.")}</p>
+      ${sm ? bulkBar() : ""}`;
   };
+
+  function bulkBar() {
+    const n = state.sel.size;
+    return `<div class="bulkbar" id="bulkbar"><b id="selCount">${T("{n} seçili", { n })}</b>
+      <div class="row"><button class="btn sm" data-bulk="onaylandi" ${n ? "" : "disabled"}>${T("Onayla")}</button><button class="btn sm danger" data-bulk="reddedildi" ${n ? "" : "disabled"}>${T("Reddet")}</button><button class="btn sm ghost" data-bulk="bekliyor" ${n ? "" : "disabled"}>${T("Onay bekliyor'a al")}</button>
+      <select id="bulkStage" ${n ? "" : "disabled"} aria-label="${T("Aşamayı değiştir")}"><option value="">${T("Aşamayı değiştir")}</option>${STAGES.map(([k, l]) => `<option value="${k}">${esc(T(l))}</option>`).join("")}</select>
+      <button class="btn sm ghost" id="selClear" ${n ? "" : "disabled"}>${T("Seçimi temizle")}</button></div></div>`;
+  }
+  function refreshBulk() {
+    const bar = $("#bulkbar"); if (bar) bar.outerHTML = bulkBar();
+    $$("[data-pick]").forEach((b) => b.setAttribute("aria-pressed", state.sel.has(b.dataset.pick)));
+  }
+  async function bulkApply(change) {
+    const ids = [...state.sel].filter((id) => get(id));
+    let done = 0, skipped = 0;
+    const jobs = [];
+    for (const id of ids) {
+      const p = get(id);
+      // Paylaşılmış bir gönderinin onayı geri alınmaz ya da reddedilmez.
+      if (change.decision && change.decision !== "onaylandi" && p.data.stage === "yayinda") { skipped++; continue; }
+      const next = applyChange(p.data, change);
+      if (JSON.stringify(next) === JSON.stringify(p.data)) { done++; continue; }
+      jobs.push(() => save(id, "post", next).then((ok) => { if (ok) done++; }));
+    }
+    for (let i = 0; i < jobs.length; i += 4) await Promise.all(jobs.slice(i, i + 4).map((f) => f()));
+    state.sel.clear(); state.selMode = false; render();
+    toast(T("{n} gönderi güncellendi", { n: done }) + (skipped ? " · " + T("{n} paylaşılmış gönderi atlandı", { n: skipped }) : ""));
+  }
 
   views.uretim = () => {
-    const f = state.prodFilter;
-    const ps = posts().filter((p) => !f || p.data.series === f);
-    const series = settings().series || [];
+    const f = state.prodFilter, th = state.prodTheme;
+    const ps = posts().filter((p) => (!f || p.data.series === f) && (!th || p.data.theme === th));
+    const live = ps.filter((p) => decisionOf(p.data) !== "reddedildi" || p.data.stage === "yayinda");
+    const rejected = ps.filter((p) => !live.includes(p));
+    const themes = (rules().themes || []).map((x) => x.name);
+    const mv = (p, i) => `<div class="mv">${i > 0 ? `<button data-mv="${esc(p.id)}" data-to="${STAGES[i - 1][0]}" aria-label="${T("Önceki aşama")}">‹</button>` : "<span></span>"}${i < STAGES.length - 1 && STAGES[i + 1][0] !== "yayinda" ? `<button data-mv="${esc(p.id)}" data-to="${STAGES[i + 1][0]}" aria-label="${T("Sonraki aşama")}">›</button>` : ""}</div>`;
+    const cols = STAGES.map(([k, l], i) => {
+      let col = live.filter((p) => p.data.stage === k);
+      let more = 0;
+      if (k === "yayinda") { col = col.slice().reverse(); if (col.length > 12) { more = col.length - 12; col = col.slice(0, 12); } }
+      const hint = k === "planlandi" ? T("Buraya taşıdığın kart onaylanmış sayılır.") : k === "yayinda" ? T("Instagram kontrolü kartları 5 dakikada bir buraya kendisi taşır.") : "";
+      return `<div class="col"><h3><span>${esc(T(l))}</span><span class="chip">${live.filter((p) => p.data.stage === k).length}</span></h3>${hint ? `<p class="muted small">${hint}</p>` : ""}${col.map((p) => `<div>${pcard(p)}${mv(p, i)}</div>`).join("")}${more ? `<p class="muted small">${T("ve {n} eski paylaşım daha", { n: more })}</p>` : ""}${k === "fikir" ? `<button class="add" data-new="">${T("+ Ekle")}</button>` : ""}</div>`;
+    }).join("");
+    const rej = `<div class="col rejected"><h3><span>${T("Reddedildi")}</span><span class="chip">${rejected.length}</span></h3><p class="muted small">${T("Onay vermediğin gönderiler. Kartı açıp Onay bekliyor'a alırsan panoya döner.")}</p>${rejected.map((p) => pcard(p)).join("")}</div>`;
     return `
-      <div class="filters"><button data-pf="" aria-pressed="${!f}">${T("Tümü")}</button>${series.map((s) => `<button data-pf="${esc(s)}" aria-pressed="${f === s}">${esc(s)}</button>`).join("")}</div>
-      <div class="kanban">${STAGES.map(([k, l], i) => {
-        const col = ps.filter((p) => p.data.stage === k);
-        return `<div class="col"><h3><span>${esc(T(l))}</span><span class="chip">${col.length}</span></h3>${col.map((p) => `<div>${pcard(p)}<div class="mv">${i > 0 ? `<button data-mv="${esc(p.id)}" data-to="${STAGES[i - 1][0]}" aria-label="${T("Önceki aşama")}">‹</button>` : "<span></span>"}${i < STAGES.length - 1 ? `<button data-mv="${esc(p.id)}" data-to="${STAGES[i + 1][0]}" aria-label="${T("Sonraki aşama")}">›</button>` : ""}</div></div>`).join("")}${k === "fikir" ? `<button class="add" data-new="">${T("+ Ekle")}</button>` : ""}</div>`;
-      }).join("")}</div>`;
+      <div class="filters"><button data-pf="" aria-pressed="${!f}">${T("Tüm seriler")}</button>${seriesList().map((x) => `<button data-pf="${esc(x)}" aria-pressed="${f === x}">${esc(x)}</button>`).join("")}</div>
+      ${themes.length ? `<div class="filters"><button data-pt="" aria-pressed="${!th}">${T("Tüm temalar")}</button>${themes.map((x) => `<button data-pt="${esc(x)}" aria-pressed="${th === x}">${esc(x)}</button>`).join("")}</div>` : ""}
+      <p class="muted small">${T("Kartı oklarla bir sonraki aşamaya taşı. Paylaşıldı'ya Instagram kontrolü taşır; elle yaptığın değişiklik her zaman önce gelir.")}</p>
+      <div class="kanban">${cols}${rej}</div>`;
   };
 
+  const TEXT_FILTERS = [["yaklasan", "Yaklaşanlar"], ["bekliyor", "Onay bekliyor"], ["planlandi", "Planlandı"], ["paylasildi", "Paylaşıldı"], ["reddedildi", "Reddedildi"], ["tumu", "Tümü"]];
+  function byStatusFilter(ps, f) {
+    if (f === "tumu") return ps;
+    if (f === "yaklasan") return ps.filter((p) => !["paylasildi", "reddedildi"].includes(statusOf(p.data)[0]));
+    return ps.filter((p) => statusOf(p.data)[0] === f);
+  }
+  const hashCount = (c) => (String(c || "").match(/#[^\s#]+/g) || []).length;
+
   views.metinler = () => {
-    const ps = posts().filter((p) => p.data.stage !== "yayinda" || p.data.date >= ymd(addDays(new Date(), -14)));
-    if (!ps.length) return `<div class="empty">${T("Henüz gönderi yok.")}</div>`;
-    return `<div class="list">${ps.map((p) => {
-      const d = p.data;
-      return `<div class="item"><div style="flex:1;min-width:0" class="grid">
-        <div class="row"><b>${esc(niceDate(d.date))} ${esc(d.time || "")}</b><span class="chip st-${esc(d.stage)}">${esc(label(STAGES, d.stage))}</span>${d.keyword ? `<span class="chip">${T("Kelime:")} ${esc(d.keyword)}</span>` : ""}</div>
+    const f = state.textFilter;
+    let ps = byStatusFilter(posts(), f);
+    if (f === "paylasildi" || f === "tumu") ps = ps.slice().reverse();
+    const filters = `<div class="filters">${TEXT_FILTERS.map(([k, l]) => `<button data-tx="${k}" aria-pressed="${f === k}">${esc(T(l))}</button>`).join("")}</div>`;
+    if (!ps.length) return filters + `<div class="empty">${T("Bu filtrede gönderi yok.")}</div>`;
+    let lastDay = null;
+    return filters + `<div class="list">${ps.map((p) => {
+      const d = p.data; const [sk, sl] = statusOf(d);
+      const head = d.date !== lastDay ? `<h2 class="sec" style="margin-top:.6rem">${esc(niceDate(d.date))}</h2>` : ""; lastDay = d.date;
+      const len = (d.caption || "").length, tags = hashCount(d.caption);
+      const warn = len > 2200 ? T("Instagram en fazla 2200 karakter kabul eder.") : tags > 30 ? T("Instagram en fazla 30 etiket kabul eder.") : "";
+      const part = partLabel(d.time);
+      return `${head}<div class="item">${d.coverImg ? `<div class="tthumb" data-open="${esc(p.id)}">${coverHtml(p, "thumb")}</div>` : ""}<div style="flex:1;min-width:0" class="grid">
+        <div class="row"><b>${esc(d.time || "--:--")}</b>${part ? `<span class="muted small">${esc(part)}</span>` : ""}<span class="chip ds-${sk}">${esc(T(sl))}</span>${d.theme ? `<span class="chip theme">${esc(d.theme)}</span>` : ""}${d.keyword ? `<span class="chip">${T("Kelime:")} ${esc(d.keyword)}</span>` : ""}</div>
         <h3>${esc(d.title || T("Adsız gönderi"))}</h3>
-        ${d.coverText ? `<p><span class="muted small">${T("Kapak metni:")}</span> ${esc(d.coverText)}</p>` : ""}
-        ${d.caption ? `<div class="caption">${esc(d.caption)}</div>` : `<p class="muted small">${T("Caption yok.")}</p>`}
-      </div><div class="acts" style="flex-direction:column">${d.caption ? `<button class="btn sm" data-copy="${esc(p.id)}">${T("Kopyala")}</button>` : ""}<button class="btn sm ghost" data-open="${esc(p.id)}">${T("Düzenle")}</button></div></div>`;
+        ${d.coverText ? `<p><span class="muted small">${d.type === "poster" ? T("Posterdeki cümle:") : T("Kapak metni:")}</span> ${esc(d.coverText)}</p>` : ""}
+        ${d.caption ? `<div class="caption">${esc(d.caption)}</div><p class="muted small">${T("{n} karakter · {h} etiket", { n: len, h: tags })}${warn ? ` · <b class="warnt">${esc(warn)}</b>` : ""}</p>` : `<p class="muted small">${T("Caption yok.")}</p>`}
+      </div><div class="acts" style="flex-direction:column">${d.caption ? `<button class="btn sm" data-copy="${esc(p.id)}">${T("Kopyala")}</button>` : ""}<button class="btn sm ghost" data-open="${esc(p.id)}">${T("Düzenle")}</button>${d.igLink && safeUrl(d.igLink) ? `<a class="btn sm ghost" href="${esc(safeUrl(d.igLink))}" target="_blank" rel="noopener">${T("Instagram'da aç")}</a>` : ""}</div></div>`;
     }).join("")}</div>`;
   };
 
   views.platformlar = () => {
-    const ps = posts().filter((p) => p.data.format !== "story");
-    if (!ps.length) return `<div class="empty">${T("Henüz gönderi yok.")}</div>`;
-    return `<p class="muted small">${T("Hangi gönderi hangi platforma da gidecek? İşaretlediğin anda kaydedilir.")}</p>
-      <div class="tablewrap"><table><thead><tr><th>${T("Gönderi")}</th>${PLATFORMS.map(([, l]) => `<th class="c">${esc(l)}</th>`).join("")}</tr></thead><tbody>
-      ${ps.map((p) => `<tr><td><a href="#/platformlar" data-open="${esc(p.id)}">${esc(p.data.title || T("Adsız"))}</a><div class="muted small">${esc(niceDate(p.data.date))}</div></td>${PLATFORMS.map(([k]) => `<td class="c"><input type="checkbox" data-plat="${esc(p.id)}" data-k="${k}" ${(p.data.platforms || {})[k] ? "checked" : ""} aria-label="${esc(k)}"></td>`).join("")}</tr>`).join("")}
+    const f = state.platFilter;
+    let ps = byStatusFilter(posts().filter((p) => p.data.format !== "story"), f);
+    if (f === "paylasildi" || f === "tumu") ps = ps.slice().reverse();
+    const filters = `<div class="filters">${TEXT_FILTERS.map(([k, l]) => `<button data-pfl="${k}" aria-pressed="${f === k}">${esc(T(l))}</button>`).join("")}</div>`;
+    const intro = `<p class="muted small">${T("Instagram bağlı: paylaşılan gönderiler 5 dakikada bir kendiliğinden Paylaşıldı olur ve linki eklenir. Diğer platformlar henüz bağlı değil; işaretler sadece planındır ve işaretlediğin anda kaydedilir.")}</p>`;
+    if (!ps.length) return filters + intro + `<div class="empty">${T("Bu filtrede gönderi yok.")}</div>`;
+    const others = PLATFORMS.filter(([k]) => k !== "instagram");
+    return filters + intro + `<div class="tablewrap"><table class="plat"><thead><tr><th>${T("Gönderi")}</th><th>${T("Durum")}</th><th class="c">Instagram</th>${others.map(([, l]) => `<th class="c">${esc(l)}</th>`).join("")}</tr></thead><tbody>
+      ${ps.map((p) => {
+        const d = p.data; const [sk, sl] = statusOf(d); const pl = d.platforms || {};
+        const ig = d.stage === "yayinda"
+          ? (safeUrl(d.igLink) ? `<a href="${esc(safeUrl(d.igLink))}" target="_blank" rel="noopener" title="${T("Instagram'da aç")}">✓</a>` : "✓")
+          : `<input type="checkbox" data-plat="${esc(p.id)}" data-k="instagram" ${pl.instagram !== false ? "checked" : ""} aria-label="Instagram">`;
+        return `<tr><td><a href="#/platformlar" data-open="${esc(p.id)}">${esc(d.title || T("Adsız"))}</a><div class="muted small">${esc(niceDate(d.date))} ${esc(d.time || "")}</div></td><td><span class="chip ds-${sk}">${esc(T(sl))}</span></td><td class="c">${ig}</td>${others.map(([k]) => `<td class="c"><input type="checkbox" data-plat="${esc(p.id)}" data-k="${k}" ${pl[k] ? "checked" : ""} aria-label="${esc(k)}"></td>`).join("")}</tr>`;
+      }).join("")}
       </tbody></table></div>`;
   };
 
   views.feed = () => {
-    const ps = posts().filter((p) => p.data.format !== "story" && (!state.feedOnlyIg || (p.data.platforms || {}).instagram !== false)).reverse();
+    const ps = posts().filter((p) => p.data.format !== "story" && (decisionOf(p.data) !== "reddedildi" || p.data.stage === "yayinda") && (!state.feedOnlyIg || (p.data.platforms || {}).instagram !== false)).reverse();
     return `<p class="muted small">${T("Instagram ızgarasının planlı haliyle nasıl görüneceği. En yeni sol üstte. Kapak görseli eklemediğin gönderilerde kapak metni görünür.")}</p>
       <div class="feed">${ps.map((p) => `<div data-open="${esc(p.id)}" style="position:relative">${coverHtml(p)}<span class="chip lbl st-${esc(p.data.stage)}">${esc(p.data.date ? (LANG === "en" ? months()[parse(p.data.date).getMonth()].slice(0, 3) + " " + parse(p.data.date).getDate() : parse(p.data.date).getDate() + " " + months()[parse(p.data.date).getMonth()].slice(0, 3)) : "?")}</span></div>`).join("") || `<p class="muted small" style="grid-column:1/-1;padding:1rem">${T("Henüz gönderi yok.")}</p>`}</div>`;
   };
@@ -865,13 +988,14 @@
       <li><b>${T("Üretildi, kurguda")}:</b> ${T("Üretim bitti, kurgu sürüyor.")}</li>
       <li><b>${T("Kurgulandı, hazır")}:</b> ${T("Paylaşıma hazır. Kapak görselini eklemeyi unutma.")}</li>
       <li><b>${T("Planlandı")}:</b> ${T("Onaylandı, paylaşım saatini bekliyor. Gönderide Onaylandı'yı seçince kart buraya geçer.")}</li>
-      <li><b>${T("Paylaşıldı")}:</b> ${T("Instagram'da yayında. Gönderi linkini ekle.")}</li>
+      <li><b>${T("Paylaşıldı")}:</b> ${T("Instagram'da yayında. Instagram kontrolü kartı 5 dakikada bir kendisi buraya taşır ve linki ekler.")}</li>
       <li><b>${T("Reddedildi")}:</b> ${T("Onay vermediğin gönderi. Kartta kalır, paylaşılmaz.")}</li>
     </ol></div>
     <div><h2 class="sec">${T("Yorum kelimesi ve DM")}</h2><p>${T("Gönderiye bir yorum kelimesi ve gönderilecek link yazarsın. Panel bunları saklar ve otomasyon kurulmadıysa seni uyarır. DM'i gönderen ayrı bir Instagram aracıdır; panel kendisi mesaj göndermez.")}</p></div>
-    <div><h2 class="sec">${T("Seriler ve türler")}</h2><p>${T("Her gönderinin bir türü (vitrin, nasıl yaptım, gündem) ve istersen bir serisi olur. Serileri Ayarlar'dan değiştirebilirsin. Ana sayfadaki karışım çubuğu bu ayın oranını hedefle karşılaştırır.")}</p></div>
+    <div><h2 class="sec">${T("Toplu onay")}</h2><p>${T("Takvimde \"Seç\" düğmesine bas, kartları ya da bir günün tamamını seç; alttaki çubuktan onayla, reddet ya da aşamayı değiştir. Aynı kurallar geçerli: onaylanan kart Planlandı olur, kararların Claude'a gider.")}</p></div>
+    <div><h2 class="sec">${T("Seriler, türler ve temalar")}</h2><p>${T("Her gönderinin bir türü (poster, vitrin, nasıl yaptım, gündem), istersen bir serisi ve bir teması olur. Temalar ve saat dilimleri yayın kuralından gelir; kuralı Ayarlar'dan değiştirebilirsin.")}</p></div>
     <div><h2 class="sec">${T("Giriş ve güvenlik")}</h2><p>${T("Panele yalnızca senin e-postanla, Cloudflare'in gönderdiği tek kullanımlık kodla girilir. Veriler sitenin herkese açık kodunda değil, ayrı ve korumalı bir depoda durur. Ayarlar'dan yedeğini indirebilirsin.")}</p></div>
-    <div><h2 class="sec">${T("Claude ile")}</h2><p>${T("Planı Claude ile konuştuğunda, hazırlanan yedek dosyasını Ayarlar'daki \"Yedeği yükle\" ile panele ekleyebilirsin.")}</p></div>
+    <div><h2 class="sec">${T("Claude ile")}</h2><p>${T("Panel 5 dakikada bir Claude ile eşitlenir. Claude'un hazırladıkları \"Claude'dan gelenler\"de onayını bekler; senin onay kararların ve notların Claude'a gider.")}</p></div>
   </div>`;
 
   function bridgeInfo() {
@@ -986,15 +1110,12 @@
     <div class="mfoot"><div class="row">${it ? `<button class="btn danger" id="pdel">${T("Sil")}</button><button class="btn ghost" id="pdup">${T("Kopyasını oluştur")}</button>` : ""}</div><div class="row"><button class="btn ghost" id="pcopy">${T("Caption'ı kopyala")}</button><button class="btn ghost" id="pcancel">${T("Vazgeç")}</button><button class="btn" id="psave">${T("Kaydet")}</button></div></div>`);
 
     let stage = d.stage || "fikir";
-    $$("#stages button").forEach((b) => (b.onclick = () => { stage = b.dataset.stage; $$("#stages button").forEach((x) => x.setAttribute("aria-pressed", x === b)); }));
     let decision = decisionOf(d);
-    $$("#decision button").forEach((b) => (b.onclick = () => { decision = b.dataset.decision; $$("#decision button").forEach((x) => x.setAttribute("aria-pressed", x === b)); }));
+    const pressDecision = (k) => { decision = k; $$("#decision button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.decision === k)); };
+    $$("#stages button").forEach((b) => (b.onclick = () => { stage = b.dataset.stage; $$("#stages button").forEach((x) => x.setAttribute("aria-pressed", x === b)); if (stage === "planlandi") pressDecision("onaylandi"); }));
+    $$("#decision button").forEach((b) => (b.onclick = () => pressDecision(b.dataset.decision)));
     const collect = () => {
-      const out = { ...d, stage, coverImg };
-      if (decision !== decisionOf(d)) out.decidedAt = Date.now();
-      out.decision = decision; out.approval = decision === "bekliyor";
-      if (decision === "onaylandi" && decision !== decisionOf(d) && stage !== "yayinda") out.stage = "planlandi";
-      if (out.stage !== d.stage) { out.stageBy = "atakan"; out.stageAt = Date.now(); }
+      const out = { ...applyChange(d, { decision, stage: stage !== d.stage ? stage : undefined }), coverImg };
       for (const el of $$("#pform [name]")) out[el.name] = el.type === "checkbox" ? el.checked : el.value.trim();
       out.platforms = {}; for (const el of $$("#pform [data-pl]")) out.platforms[el.dataset.pl] = el.checked;
       out.productions = $$("#prods .prod").map((r) => ({ tool: $("[data-pr=tool]", r).value, url: $("[data-pr=url]", r).value.trim(), preview: $("[data-pr=preview]", r).value.trim(), note: $("[data-pr=note]", r).value.trim() })).filter((x) => x.url || x.preview || x.note);
@@ -1044,14 +1165,14 @@
 
   // ---------- Olaylar ----------
   document.addEventListener("click", async (e) => {
-    const el = e.target.closest("[data-open],[data-new],[data-copy],[data-copytext],[data-mv],[data-week],[data-month],[data-gotoweek],[data-newkind],[data-edit],[data-topost],[data-lf],[data-pf]");
+    const el = e.target.closest("[data-open],[data-new],[data-copy],[data-copytext],[data-mv],[data-week],[data-month],[data-gotoweek],[data-newkind],[data-edit],[data-topost],[data-lf],[data-pf],[data-pt],[data-tx],[data-pfl]");
     if (!el || el.closest("#modal") && !el.matches("[data-open]")) return;
     const ds = el.dataset;
     if (ds.open !== undefined) { e.preventDefault(); editPost(ds.open); }
     else if (ds.new !== undefined) editPost(null, ds.new ? { date: ds.new } : {});
     else if (ds.copy) copy(get(ds.copy)?.data?.caption);
     else if (ds.copytext) copy(get(ds.copytext)?.data?.note);
-    else if (ds.mv) { const p = get(ds.mv); if (p && await save(p.id, "post", { ...p.data, stage: ds.to })) render(); }
+    else if (ds.mv) { const p = get(ds.mv); if (p && await save(p.id, "post", applyChange(p.data, { stage: ds.to }))) render(); }
     else if (ds.week !== undefined) { const n = Number(ds.week); state.weekStart = n === 0 ? mondayOf(new Date()) : addDays(state.weekStart, 7 * n); render(); }
     else if (ds.month) { const m = state.monthCursor; state.monthCursor = new Date(m.getFullYear(), m.getMonth() + Number(ds.month), 1); render(); }
     else if (ds.gotoweek) { if (e.target.closest(".dot")) { const day = ds.gotoweek; const first = postsOn(day)[0]; if (first) return editPost(first.id); } state.weekStart = mondayOf(parse(ds.gotoweek)); location.hash = "#/takvim"; }
@@ -1065,6 +1186,35 @@
     }
     else if (ds.lf !== undefined) { state.libFilter = ds.lf; render(); }
     else if (ds.pf !== undefined) { state.prodFilter = ds.pf; render(); }
+    else if (ds.pt !== undefined) { state.prodTheme = ds.pt; render(); }
+    else if (ds.tx) { state.textFilter = ds.tx; render(); }
+    else if (ds.pfl) { state.platFilter = ds.pfl; render(); }
+  });
+
+  // Takvimde seçim ve toplu işlem
+  document.addEventListener("click", async (e) => {
+    const el = e.target.closest("#selToggle,[data-pick],[data-pickday],[data-pickweek],[data-bulk],#selClear");
+    if (!el) return;
+    e.preventDefault();
+    if (el.id === "selToggle") { state.selMode = !state.selMode; if (!state.selMode) state.sel.clear(); render(); return; }
+    if (el.id === "selClear") { state.sel.clear(); refreshBulk(); return; }
+    if (el.dataset.pick) { const id = el.dataset.pick; state.sel.has(id) ? state.sel.delete(id) : state.sel.add(id); refreshBulk(); return; }
+    if (el.dataset.pickday || el.dataset.pickweek) {
+      const ids = el.dataset.pickday ? postsOn(el.dataset.pickday).map((p) => p.id) : [...Array(7)].flatMap((_, i) => postsOn(ymd(addDays(state.weekStart, i))).map((p) => p.id));
+      const all = ids.every((id) => state.sel.has(id));
+      ids.forEach((id) => (all ? state.sel.delete(id) : state.sel.add(id)));
+      refreshBulk(); return;
+    }
+    if (el.dataset.bulk) {
+      const n = state.sel.size; if (!n) return;
+      if (el.dataset.bulk === "reddedildi" && !confirm(T("{n} gönderi reddedilsin mi? İstediğin zaman geri alabilirsin.", { n }))) return;
+      el.disabled = true; await bulkApply({ decision: el.dataset.bulk });
+    }
+  });
+  document.addEventListener("change", async (e) => {
+    if (e.target.id !== "bulkStage" || !e.target.value) return;
+    const st = e.target.value; e.target.disabled = true;
+    await bulkApply({ stage: st });
   });
 
   document.addEventListener("change", async (e) => {
