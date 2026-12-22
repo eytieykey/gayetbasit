@@ -31,6 +31,12 @@ function gh(env) {
       if (!r.ok) throw new Error(`GitHub GET ${p} ${r.status}`);
       return r.json();
     },
+    // Büyük dosyalar için: içeriği çözmeden, olduğu gibi verir.
+    async raw(p) {
+      const r = await fetch(path(p), { headers: { ...headers, accept: "application/vnd.github.raw+json" } });
+      if (!r.ok) throw new Error(`GitHub RAW ${p} ${r.status}`);
+      return r.arrayBuffer();
+    },
     async put(p, text, message, sha) {
       const r = await fetch(path(p), { method: "PUT", headers, body: JSON.stringify({ message, content: b64encode(text), ...(sha ? { sha } : {}) }) });
       if (!r.ok) throw new Error(`GitHub PUT ${p} ${r.status}`);
@@ -42,9 +48,16 @@ function gh(env) {
   };
 }
 
+// Git'in dosya kimliği. GitHub 1 MB üstü dosyada içeriği boş döndürdüğü için karşılaştırma bununla yapılır.
+async function blobSha(text) {
+  const body = enc.encode(text); const head = enc.encode(`blob ${body.length}\0`);
+  const all = new Uint8Array(head.length + body.length); all.set(head); all.set(body, head.length);
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-1", all))].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+
 async function writeIfChanged(api, path, text, message) {
   const cur = await api.get(path);
-  if (cur && cur.content && b64decode(cur.content) === text) return false;
+  if (cur && cur.sha === await blobSha(text)) return false;
   await api.put(path, text, message, cur?.sha);
   return true;
 }
@@ -78,6 +91,15 @@ function summary(items, media = null, igError = "") {
     `## Onay bekleyen gönderiler (${waiting.length})`,
     ...waiting.map((p) => `- ${p.id} · ${p.data.date || "tarihsiz"} · ${one(p.data.title)}`),
     "",
+    ...(() => {
+      const ps = by("pstate").filter((x) => x.data.onay || x.data.not || Object.keys(x.data.done || {}).length || Object.keys(x.data.harcanan || {}).length);
+      const sum = (o) => Object.values(o || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+      return [
+        `## Üretim paneli (${ps.length})`,
+        ...ps.map((x) => `- ${x.id.replace(/^ps_/, "")} · ${Object.values(x.data.done || {}).filter(Boolean).length} adım bitti · harcanan ${sum(x.data.harcanan)} · ${x.data.onay ? `kredi onayı ${x.data.onay.kredi} (${fmt(x.data.onay.at)})` : "kredi onayı yok"}${x.data.not ? " · not: " + one(x.data.not) : ""}`),
+        "",
+      ];
+    })(),
     `## Instagram'da son paylaşımlar (${media ? media.length : 0})${igError ? " · hata: " + igError : ""}`,
     ...(media || []).slice(0, 15).map((m) => {
       const p = items.find((i) => i.kind === "post" && i.data.igId === m.id);
@@ -176,7 +198,7 @@ export async function runBridge(env) {
   try {
     media = await igMedia(env);
     if (media) {
-      const { items } = await (await call("data")).json();
+      const { items } = await (await call("data?lite=1")).json();
       for (const u of igUpdates(items, media)) await call("items/" + u.id, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "post", data: u.data }) });
     }
   } catch (e) { igError = String(e.message || e).slice(0, 120); }
@@ -189,7 +211,7 @@ export async function runBridge(env) {
   const started = Date.now();
   let imported = 0;
   try {
-    let { items } = await (await call("data")).json();
+    let { items } = await (await call("data?lite=1")).json();
 
     // 1a) Claude'dan gelen görseller (claude/gelen/img/<kimlik>.jpg|png|webp, en fazla 1 MB).
     const imgDir = await api.get("claude/gelen/img");
@@ -219,7 +241,15 @@ export async function runBridge(env) {
       }
       await api.del(f.path, `Panel aldı: ${f.name}`, file.sha);
     }
-    if (imported) ({ items } = await (await call("data")).json());
+
+    // 1c) Üretim paneli paketleri (claude/gelen/uretim/*.json): { items: [...], remove: [...] }.
+    const pdir = await api.get("claude/gelen/uretim");
+    for (const f of (Array.isArray(pdir) ? pdir : []).filter((x) => x.type === "file" && x.name.endsWith(".json")).slice(0, 10)) {
+      const res = await call("production", { method: "POST", headers: { "content-type": "application/json" }, body: await api.raw(f.path) });
+      if (res.ok) imported += (await res.json()).imported;
+      await api.del(f.path, res.ok ? `Panel aldı: ${f.name}` : `Panel okuyamadı: ${f.name}`, f.sha);
+    }
+    if (imported) ({ items } = await (await call("data?lite=1")).json());
 
     // 2) Panelin güncel halini depoya yaz (değişmediyse yazmaz).
     const keep = items.filter((i) => i.id !== "bridge").map(({ id, kind, data, updated }) => ({ id, kind, data, updated }));

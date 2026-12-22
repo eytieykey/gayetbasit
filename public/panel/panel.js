@@ -202,7 +202,7 @@
       "Sık açtığın sayfalar: Drive klasörleri, Canva, Higgsfield, Magnific, Instagram.": "Pages you open often: Drive folders, Canva, Higgsfield, Magnific, Instagram.",
       "Tarih yok": "No date",
       "Tarihi geçti, hala \"{stage}\" aşamasında.": "Its date has passed and it's still at \"{stage}.\"",
-      "Tarihsiz gönderiler Üretim sayfasında durur.": "Posts without a date stay on the Production page.",
+      "Tarihsiz gönderiler Aşama panosunda durur.": "Posts without a date stay on the Stage board.",
       "Tasarım": "Design",
       "Telefonda küçük önizleme için. Asıl dosya Drive'da kalsın.": "For a small preview on your phone. Keep the original file in Drive.",
       "Tüm panel verisini (gönderiler, fikirler, kapaklar) tek dosya olarak indir ya da bir yedeği geri yükle.": "Download all panel data (posts, ideas, covers) as one file, or restore a backup.",
@@ -275,6 +275,9 @@
       "Plan": "Plan",
       "Takvim": "Calendar",
       "Üretim": "Production",
+      "Üretim paneli": "Production studio",
+      "Üretim projesini aç": "Open production project",
+      "Aşama panosu": "Stage board",
       "Metinler": "Copy",
       "Feed önizleme": "Feed preview",
       "Aylık plan": "Monthly plan",
@@ -611,12 +614,13 @@
   // ---------- Menü ----------
   const ROUTES = [
     ["Günlük", null],
-    ["", "Ana sayfa"], ["dm", "Instagram DM'leri"], ["claude", "Claude'a not"], ["gelenler", "Claude'dan gelenler"], ["takvim", "Takvim"], ["uretim", "Üretim"], ["metinler", "Metinler"], ["platformlar", "Platformlar"], ["feed", "Feed önizleme"],
+    ["", "Ana sayfa"], ["dm", "Instagram DM'leri"], ["claude", "Claude'a not"], ["gelenler", "Claude'dan gelenler"], ["takvim", "Takvim"], ["studyo", "Üretim paneli"], ["uretim", "Aşama panosu"], ["metinler", "Metinler"], ["platformlar", "Platformlar"], ["feed", "Feed önizleme"],
     ["Plan", null],
     ["aylik", "Aylık plan"], ["strateji", "Strateji"], ["lead", "Lead magnet"], ["fikir", "Fikir masası"], ["uretimler", "Üretim arşivi"],
     ["Diğer", null],
     ["bildirimler", "Bildirimler"], ["kutuphane", "Kütüphane"], ["baglantilar", "Bağlantılar"], ["nasil", "Nasıl çalışır"], ["ayarlar", "Ayarlar"],
   ];
+  const alertHooks = [];
   function alerts() {
     const t = todayStr(); const tomorrow = ymd(addDays(new Date(), 1));
     const out = [];
@@ -640,6 +644,7 @@
       }
       if (d.keyword && d.automation !== "hazir" && d.stage !== "yayinda" && d.date && d.date <= ymd(addDays(new Date(), 3))) out.push({ p, level: "info", text: T("\"{kw}\" kelimesi için DM otomasyonu henüz kurulmadı.", { kw: d.keyword }) });
     }
+    for (const hook of alertHooks) out.push(...hook());
     return out;
   }
   const unreadDm = () => list("dm").filter((m) => !m.data.read && !m.data.outgoing).length;
@@ -712,7 +717,7 @@
       <span style="flex:1"></span>${sm ? `<button class="btn ghost sm" data-pickweek="1">${T("Haftayı seç")}</button>` : ""}<button class="btn sm ${sm ? "" : "ghost"}" id="selToggle" aria-pressed="${sm}">${sm ? T("Seçimi bitir") : T("Seç")}</button></div>
       ${sm ? `<p class="muted small">${T("Kartlara dokunarak seç, bir günün tamamı için gün başlığındaki \"Günü seç\" düğmesine bas. İşlem alttaki çubuktan yapılır.")}</p>` : ""}
       <div class="week ${sm ? "selecting" : ""}">${days.map((d, i) => { const s = ymd(d); const ps = postsOn(s); return `<div class="day ${s === t ? "is-today" : ""}"><h3><span>${wd()[i]}</span><b>${d.getDate()}</b></h3>${sm && ps.length ? `<button class="daypick" data-pickday="${s}">${T("Günü seç")}</button>` : ""}${ps.map((p) => pcard(p, { thumb: true, pick: sm })).join("")}${sm ? "" : `<button class="add" data-new="${s}">${T("+ Ekle")}</button>`}</div>`; }).join("")}</div>
-      <p class="muted small">${T("Tarihsiz gönderiler Üretim sayfasında durur.")}</p>
+      <p class="muted small">${T("Tarihsiz gönderiler Aşama panosunda durur.")}</p>
       ${sm ? bulkBar() : ""}`;
   };
 
@@ -1116,6 +1121,7 @@
         <label class="f wide">${T("Notlar (senaryo, sahne listesi, müzik)")}<textarea name="notes">${esc(d.notes || "")}</textarea></label>
       </div>${seriesDatalist()}
     </form>
+    ${it && list("prod").some((x) => x.data.postId === id) ? `<p style="margin-top:1rem"><a class="btn orange" href="#/studyo/p/${esc(list("prod").find((x) => x.data.postId === id).id)}" id="pprod">${T("Üretim projesini aç")}</a></p>` : ""}
     <div class="mfoot"><div class="row">${it ? `<button class="btn danger" id="pdel">${T("Sil")}</button><button class="btn ghost" id="pdup">${T("Kopyasını oluştur")}</button>` : ""}</div><div class="row"><button class="btn ghost" id="pcopy">${T("Caption'ı kopyala")}</button><button class="btn ghost" id="pcancel">${T("Vazgeç")}</button><button class="btn" id="psave">${T("Kaydet")}</button></div></div>`);
 
     let stage = d.stage || "fikir";
@@ -1134,6 +1140,7 @@
     $("#prodAdd").onclick = () => $("#prods").insertAdjacentHTML("beforeend", prodRow({ tool: "higgsfield" }));
     $("#prods").addEventListener("click", (ev) => { const b = ev.target.closest("[data-prdel]"); if (b) b.closest(".prod").remove(); });
     $("#pcancel").onclick = closeModal;
+    if ($("#pprod")) $("#pprod").addEventListener("click", closeModal);
     $("#pcopy").onclick = () => copy($("#pform [name=caption]").value);
     $("#psave").onclick = async () => { if (await save(pid, "post", collect())) { closeModal(); render(); } };
     if (it) {
@@ -1313,9 +1320,13 @@
     if (await save("settings", "settings", { series, defaultTime: $("#setTime").value, mix })) toast(sum === 100 ? T("Ayarlar kaydedildi") : T("Kaydedildi. Karışım toplamı %{n}, 100 olması iyi olur.", { n: sum }));
   });
 
+  // Üretim paneli (uretim.js) bu parçaları kullanır.
+  window.GBPanel = { state, views, EN, T, $, $$, esc, list, get, save, api, uid, toast, copy, shrink, render, setSync, niceDate, parse, ymd, addDays, mondayOf, todayStr, months, wd, safeUrl, decisionOf, statusOf, alertHooks, lang: () => LANG };
+
   // ---------- Çizim ----------
   function render() {
-    const route = (location.hash.replace(/^#\/?/, "").split("?")[0]) || "";
+    const [route = "", ...sub] = location.hash.replace(/^#\/?/, "").split("?")[0].split("/");
+    state.sub = sub.map((x) => { try { return decodeURIComponent(x); } catch { return x; } });
     const key = views[route] ? route : "";
     renderMenu(key);
     const r = ROUTES.find(([k, t]) => k === key && t);
@@ -1324,8 +1335,10 @@
     chrome();
     const y = window.scrollY;
     $("#view").innerHTML = views[key]();
-    if (state.lastRoute === key) window.scrollTo(0, y); else window.scrollTo(0, 0);
-    state.lastRoute = key;
+    // Alt sayfası olan bölümlerde (üretim paneli) sayfa değişince başa dön, aynı sayfada yeri koru.
+    const place = [key, ...state.sub].join("/");
+    if (state.lastRoute === place) window.scrollTo(0, y); else window.scrollTo(0, 0);
+    state.lastRoute = place;
   }
 
   // Sayfanın sabit parçaları ve dil düğmesi.
