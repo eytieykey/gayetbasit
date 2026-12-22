@@ -49,7 +49,7 @@ async function writeIfChanged(api, path, text, message) {
   return true;
 }
 
-function summary(items) {
+function summary(items, media = null, igError = "") {
   const by = (k) => items.filter((i) => i.kind === k);
   const fmt = (t) => new Date(t).toISOString().replace("T", " ").slice(0, 16) + " UTC";
   const today = new Date().toISOString().slice(0, 10);
@@ -73,10 +73,16 @@ function summary(items) {
     ...notes.map((n) => `- ${n.id}${n.data.postId ? " (gönderi " + n.data.postId + ")" : ""}: ${one(n.data.text)}`),
     "",
     `## Önümüzdeki 7 gün (${upcoming.length})`,
-    ...upcoming.map((p) => `- ${p.id} · ${p.data.date} ${p.data.time || ""} · ${p.data.stage || ""} · ${one(p.data.title)}`),
+    ...upcoming.map((p) => `- ${p.id} · ${p.data.date} ${p.data.time || ""} · ${p.data.stage || ""} (${p.data.stageBy || "-"}) · ${decisionOf(p.data)} · ${one(p.data.title)}`),
     "",
     `## Onay bekleyen gönderiler (${waiting.length})`,
     ...waiting.map((p) => `- ${p.id} · ${p.data.date || "tarihsiz"} · ${one(p.data.title)}`),
+    "",
+    `## Instagram'da son paylaşımlar (${media ? media.length : 0})${igError ? " · hata: " + igError : ""}`,
+    ...(media || []).slice(0, 15).map((m) => {
+      const p = items.find((i) => i.kind === "post" && i.data.igId === m.id);
+      return `- ${fmt(m.at)} · ${p ? p.id : "panelde eşleşmedi"} · ${one(m.head)}`;
+    }),
     "",
     `## Atakan'ın onay kararları, son 7 gün (${decided.length})`,
     ...decided.map((p) => `- ${fmt(p.data.decidedAt)} · ${decisionOf(p.data) === "onaylandi" ? "ONAYLANDI" : "REDDEDİLDİ"} · ${p.id} · ${p.data.date || "tarihsiz"} ${p.data.time || ""} · ${one(p.data.title)}`),
@@ -102,6 +108,15 @@ function toActions(obj, items) {
     } else if (a.type === "dm-draft" && ID_RE.test(String(a.dmId)) && byId.get(a.dmId)?.kind === "dm") {
       const m = byId.get(a.dmId);
       out.push({ id: m.id, kind: "dm", data: { ...m.data, suggested: text(a.draft, 2000) } });
+    } else if (a.type === "stage" && ID_RE.test(String(a.postId)) && byId.get(a.postId)?.kind === "post" && ["planlandi", "yayinda"].includes(a.stage)) {
+      const p = byId.get(a.postId);
+      const link = /^https:\/\/www\.instagram\.com\/(p|reel)\/[A-Za-z0-9_-]+\/?$/.test(String(a.igLink || "")) ? a.igLink : "";
+      const patch = { stage: a.stage, ...(link ? { igLink: link } : {}) };
+      if (p.data.stageBy === "atakan") {
+        out.push({ id: "prop_" + crypto.randomUUID().replace(/-/g, "").slice(0, 16), kind: "proposal", data: { kind: "post", targetId: p.id, newId: "", data: { ...patch, stageBy: "claude", stageAt: Date.now() }, summary: text(a.summary || "Aşama önerisi: " + a.stage, 500), status: "bekliyor", created: Date.now() } });
+      } else {
+        out.push({ id: p.id, kind: "post", data: { ...p.data, ...patch, stageBy: "claude", stageAt: Date.now() } });
+      }
     } else if (a.type === "upsert" && (KINDS_EDITABLE.has(a.kind) || (a.kind === "settings" && a.id === "rules")) && a.data && typeof a.data === "object" && !Array.isArray(a.data)) {
       const validId = ID_RE.test(String(a.id || "")) && a.id !== "bridge" && a.id !== "settings";
       const cur = validId ? byId.get(a.id) : null;
@@ -116,13 +131,58 @@ function toActions(obj, items) {
   return out;
 }
 
+// ---------- Instagram doğrulaması ----------
+// Gönderinin gerçekten yayınlandığını Instagram'ın kendi listesinden kontrol eder.
+// Eşleşme: açıklamanın ilk 40 harf/rakamı aynı, paylaşım zamanı gönderi tarihinin 1 gün öncesi ile 3 gün sonrası arasında.
+// Atakan aşamayı paylaşımdan SONRA elle değiştirdiyse onun seçimi kalır.
+const normCap = (t) => String(t || "").toLocaleLowerCase("tr").replace(/[^\p{L}\p{N}]+/gu, "").slice(0, 40);
+async function igMedia(env) {
+  if (!env.IG_TOKEN || !env.IG_USER_ID) return null;
+  const r = await fetch(`https://graph.facebook.com/v21.0/${env.IG_USER_ID}/media?fields=id,permalink,caption,timestamp&limit=50&access_token=${encodeURIComponent(env.IG_TOKEN)}`);
+  if (!r.ok) throw new Error(`Instagram ${r.status}`);
+  const { data = [] } = await r.json();
+  return data.map((m) => ({ id: m.id, link: m.permalink, cap: normCap(m.caption), at: Date.parse(m.timestamp) || 0, head: String(m.caption || "").split("\n")[0].slice(0, 80) }));
+}
+function igUpdates(items, media) {
+  const out = [];
+  if (!media || !media.length) return out;
+  const used = new Set(items.filter((i) => i.kind === "post" && i.data.igId).map((i) => i.data.igId));
+  for (const p of items.filter((i) => i.kind === "post")) {
+    const d = p.data; const key = normCap(d.caption);
+    if (key.length < 20 || !d.date) continue;
+    const day = Date.parse(d.date + "T00:00:00+03:00");
+    const m = media.find((x) => x.cap === key && x.at >= day - 864e5 && x.at <= day + 3 * 864e5 && !used.has(x.id));
+    if (!m) continue;
+    used.add(m.id);
+    const decided = d.decision === "reddedildi";
+    if (d.stage === "yayinda") {
+      if (!d.igLink || !d.publishedAt) out.push({ id: p.id, data: { ...d, igLink: d.igLink || m.link, publishedAt: d.publishedAt || m.at, igId: m.id } });
+      continue;
+    }
+    if (decided) continue;
+    if (d.stageBy === "atakan" && (d.stageAt || 0) > m.at) continue;
+    out.push({ id: p.id, data: { ...d, stage: "yayinda", stageBy: "instagram", stageAt: Date.now(), igLink: d.igLink || m.link, publishedAt: m.at, igId: m.id } });
+  }
+  return out;
+}
+
 export async function runBridge(env) {
   const stub = env.PANEL.get(env.PANEL.idFromName("main"));
   const call = (path, init) => stub.fetch(new Request("https://panel.internal/api/panel/" + path, init));
   const saveStatus = (data) => call("items/bridge", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "settings", data }) });
 
+  // 0) Instagram doğrulaması (köprü deposu olmasa da çalışır).
+  let media = null; let igError = "";
+  try {
+    media = await igMedia(env);
+    if (media) {
+      const { items } = await (await call("data")).json();
+      for (const u of igUpdates(items, media)) await call("items/" + u.id, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "post", data: u.data }) });
+    }
+  } catch (e) { igError = String(e.message || e).slice(0, 120); }
+
   if (!env.GITHUB_TOKEN || !env.BRIDGE_REPO) {
-    await saveStatus({ configured: false, lastRun: Date.now() });
+    await saveStatus({ configured: false, lastRun: Date.now(), igError });
     return { ok: false, reason: "not-configured" };
   }
   const api = gh(env);
@@ -164,9 +224,9 @@ export async function runBridge(env) {
     // 2) Panelin güncel halini depoya yaz (değişmediyse yazmaz).
     const keep = items.filter((i) => i.id !== "bridge").map(({ id, kind, data, updated }) => ({ id, kind, data, updated }));
     await writeIfChanged(api, "panel/veri.json", JSON.stringify({ items: keep }, null, 1) + "\n", "Panel verisi");
-    await writeIfChanged(api, "panel/ozet.md", summary(keep), "Panel özeti");
+    await writeIfChanged(api, "panel/ozet.md", summary(keep, media, igError), "Panel özeti");
 
-    await saveStatus({ configured: true, lastRun: started, ok: true, imported, error: "" });
+    await saveStatus({ configured: true, lastRun: started, ok: true, imported, error: "", igError });
     return { ok: true, imported };
   } catch (e) {
     await saveStatus({ configured: true, lastRun: started, ok: false, imported, error: String(e.message || e).slice(0, 200) });

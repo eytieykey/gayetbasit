@@ -11,7 +11,7 @@
   "durable_objects": {
     "bindings": [{ "name": "PANEL", "class_name": "PanelStore" }]
   },
-  "triggers": { "crons": ["*/10 * * * *"] },
+  "triggers": { "crons": ["*/5 * * * *"] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PanelStore"] }],
   "vars": {
     "IG_USER_ID": "17841409864633438",

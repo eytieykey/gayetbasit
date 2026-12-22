@@ -358,6 +358,11 @@
       "Claude'un önerisi": "Claude's suggestion",
       "Öneriyi taslağa al": "Use as draft",
       "Kabul edildi": "Accepted",
+      "Sen": "You",
+      "Instagram kontrolü": "Instagram check",
+      "Son değiştiren: {who} · {t}": "Last changed by: {who} · {t}",
+      "Aşamayı sen değiştirmezsen paylaşım Instagram'da görünür görünmez Paylaşıldı'ya geçer.": "If you don't change the stage, it moves to Published as soon as the post shows up on Instagram.",
+      "Instagram'da aç": "Open on Instagram",
       "Planlandı": "Scheduled",
       "Paylaşıldı": "Published",
       "paylaşıldı": "published",
@@ -376,7 +381,7 @@
       "Claude'dan henüz bir şey gelmedi.": "Nothing from Claude yet.",
       "Claude köprüsü": "Claude bridge",
       "Şimdi eşitle": "Sync now",
-      "Köprü henüz kurulmadı. Özel veri deposu ve anahtar eklenince panel 10 dakikada bir Claude ile eşitlenir.": "The bridge isn't set up yet. Once the private data repository and key are added, the panel syncs with Claude every 10 minutes.",
+      "Köprü henüz kurulmadı. Özel veri deposu ve anahtar eklenince panel 5 dakikada bir Claude ile eşitlenir.": "The bridge isn't set up yet. Once the private data repository and key are added, the panel syncs with Claude every 5 minutes.",
       "Son eşitleme: {t}. Gelen kayıt: {n}.": "Last sync: {t}. Entries received: {n}.",
       "Son eşitleme başarısız ({t}): {e}": "Last sync failed ({t}): {e}",
       "İşlendi": "Applied",
@@ -510,6 +515,7 @@
   const posts = () => list("post").sort((a, b) => ((a.data.date || "9999") + (a.data.time || "")).localeCompare((b.data.date || "9999") + (b.data.time || "")));
   const postsOn = (day) => posts().filter((p) => p.data.date === day);
   // Onay kararı: bekliyor | onaylandi | reddedildi. Eski kayıtlardaki "approval" alanından türetilir.
+  const STAGE_BY = { atakan: "Sen", instagram: "Instagram kontrolü", claude: "Claude" };
   const DECISIONS = [["bekliyor", "Onay bekliyor"], ["onaylandi", "Onaylandı"], ["reddedildi", "Reddedildi"]];
   const decisionOf = (d) => d.decision || (d.approval ? "bekliyor" : (d.stage === "planlandi" || d.stage === "yayinda" ? "onaylandi" : "bekliyor"));
   // Kartta görünen durum: Paylaşıldı, Reddedildi, Onay bekliyor, Planlandı.
@@ -870,7 +876,7 @@
 
   function bridgeInfo() {
     const b = get("bridge")?.data;
-    if (!b || !b.configured) return `<p class="small">${T("Köprü henüz kurulmadı. Özel veri deposu ve anahtar eklenince panel 10 dakikada bir Claude ile eşitlenir.")}</p>`;
+    if (!b || !b.configured) return `<p class="small">${T("Köprü henüz kurulmadı. Özel veri deposu ve anahtar eklenince panel 5 dakikada bir Claude ile eşitlenir.")}</p>`;
     const when = b.lastRun ? new Date(b.lastRun).toLocaleString(LANG === "en" ? "en-US" : "tr-TR") : "-";
     return `<p class="small">${b.ok ? T("Son eşitleme: {t}. Gelen kayıt: {n}.", { t: esc(when), n: b.imported || 0 }) : T("Son eşitleme başarısız ({t}): {e}", { t: esc(when), e: esc(b.error || "?") })}</p>`;
   }
@@ -961,7 +967,8 @@
         ${f("series", "Seri", "series")}
         <div class="f"><span>${T("Onay")}</span><div class="stages" id="decision">${DECISIONS.map(([k, l]) => `<button type="button" data-decision="${k}" aria-pressed="${decisionOf(d) === k}">${esc(T(l))}</button>`).join("")}</div></div>
       </div>
-      <div><span class="small" style="font-weight:600">${T("Aşama")}</span><div class="stages" id="stages">${STAGES.map(([k, l]) => `<button type="button" data-stage="${k}" aria-pressed="${d.stage === k}">${esc(T(l))}</button>`).join("")}</div></div>
+      <div><span class="small" style="font-weight:600">${T("Aşama")}</span><div class="stages" id="stages">${STAGES.map(([k, l]) => `<button type="button" data-stage="${k}" aria-pressed="${d.stage === k}">${esc(T(l))}</button>`).join("")}</div>
+        <p class="muted small" style="margin-top:.3rem">${d.stageBy ? T("Son değiştiren: {who} · {t}", { who: T(STAGE_BY[d.stageBy] || d.stageBy), t: esc(new Date(d.stageAt || 0).toLocaleString(LANG === "en" ? "en-US" : "tr-TR")) }) : T("Aşamayı sen değiştirmezsen paylaşım Instagram'da görünür görünmez Paylaşıldı'ya geçer.")}${d.igLink && safeUrl(d.igLink) ? ` · <a href="${esc(safeUrl(d.igLink))}" target="_blank" rel="noopener">${T("Instagram'da aç")}</a>` : ""}</p></div>
       <div class="coverbox"><div id="coverPrev">${coverHtml({ data: { ...d, coverImg } })}</div><div class="grid" style="gap:.5rem;flex:1">
         <label class="f">${T("Kapak metni")}<input type="text" name="coverText" value="${esc(d.coverText || "")}"></label>
         <div class="row"><label class="btn sm ghost" style="cursor:pointer">${T("Kapak görseli yükle")}<input type="file" id="coverFile" accept="image/*" hidden></label>${coverImg ? `<button type="button" class="btn sm ghost" id="coverDel">${T("Görseli kaldır")}</button>` : ""}<span class="muted small">${T("Telefonda küçük önizleme için. Asıl dosya Drive'da kalsın.")}</span></div>
@@ -987,6 +994,7 @@
       if (decision !== decisionOf(d)) out.decidedAt = Date.now();
       out.decision = decision; out.approval = decision === "bekliyor";
       if (decision === "onaylandi" && decision !== decisionOf(d) && stage !== "yayinda") out.stage = "planlandi";
+      if (out.stage !== d.stage) { out.stageBy = "atakan"; out.stageAt = Date.now(); }
       for (const el of $$("#pform [name]")) out[el.name] = el.type === "checkbox" ? el.checked : el.value.trim();
       out.platforms = {}; for (const el of $$("#pform [data-pl]")) out.platforms[el.dataset.pl] = el.checked;
       out.productions = $$("#prods .prod").map((r) => ({ tool: $("[data-pr=tool]", r).value, url: $("[data-pr=url]", r).value.trim(), preview: $("[data-pr=preview]", r).value.trim(), note: $("[data-pr=note]", r).value.trim() })).filter((x) => x.url || x.preview || x.note);
