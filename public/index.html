@@ -10,11 +10,12 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://gayetbasit.com/">
 <meta name="theme-color" content="#E8682C">
-<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600&family=Archivo+Black&family=Crimson+Text:ital,wght@1,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2">
+<link rel="stylesheet" href="/styles.css?v=3">
+<link rel="stylesheet" href="/fx.css?v=1">
 </head>
 <body>
 <header class="top">
@@ -22,31 +23,91 @@
   <div class="top-right"><nav><a href="/" aria-current="page" data-en="Home">Ana sayfa</a><a href="/paylasimlar.html" data-en="Posts">Paylaşımlar</a><a href="/blog/" data-en="Blog">Blog</a><a href="/iletisim.html" data-en="Contact">İletişim</a></nav><div class="lang" role="group" aria-label="Dil / Language"><button type="button" data-set-lang="tr" lang="tr">TR</button><button type="button" data-set-lang="en" lang="en">EN</button></div></div>
 </header>
 <main>
-<section class="hero hero-split">
+<section class="stage" data-scene>
+  <div class="scene" aria-hidden="true">
+    <div class="obj" data-depth="1.6" data-rot="-12" data-cursor="SÜRÜKLE" data-cursor-en="DRAG" style="--w:170px;left:44%;top:10%"><img src="/assets/obj/ahtapot.svg" alt=""></div>
+    <div class="obj" data-depth="0.8" data-rot="6" data-cursor="FIRLAT" data-cursor-en="THROW" style="--w:200px;left:4%;top:76%"><img src="/assets/obj/kuvet.svg" alt=""></div>
+    <div class="obj" data-depth="2.2" data-rot="14" data-cursor="SÜRÜKLE" data-cursor-en="DRAG" style="--w:70px;left:88%;top:8%"><img src="/assets/obj/cay.svg" alt=""></div>
+    <div class="obj" data-depth="1.2" data-rot="-4" data-cursor="YAVAŞ" data-cursor-en="SLOW" style="--w:150px;left:62%;top:80%"><img src="/assets/obj/salyangoz.svg" alt=""></div>
+    <div class="obj" data-depth="2.6" data-rot="-28" data-cursor="SÜRÜKLE" data-cursor-en="DRAG" style="--w:110px;left:36%;top:84%"><img src="/assets/obj/anahtar.svg" alt=""></div>
+  </div>
   <div class="hero-text">
-  <p class="kicker" data-en="Sunday evening, 9:40 PM">Pazar akşamı, saat 21:40</p>
-  <h1><span class="s s-cream" data-en="LIFE IS PRETTY SIMPLE.">HAYAT GAYET BASİT.</span><span class="s s-ink" data-en="ADULTHOOD ISN'T.">YETİŞKİNLİK DEĞİL.</span></h1>
-  <p class="lead" data-en="An octopus at the laundromat, a red bathtub on the street. Small moments of everyday life, a little absurd.">Çamaşırhanede bir ahtapot, sokakta kırmızı bir küvet. Gündelik hayatın küçük anları, biraz absürt.</p>
-  <a class="btn" href="/paylasimlar.html" data-en="See the posts">Paylaşımlara bak</a>
-</div>
-  <div id="ig-feed" class="ig-feed" aria-label="Instagram'dan son gönderiler" data-en-label="Latest posts from Instagram"></div>
+    <p class="kicker" data-live-kicker>Pazar akşamı, saat 21:40</p>
+    <h1><span class="s s-cream" data-en="LIFE IS PRETTY SIMPLE.">HAYAT GAYET BASİT.</span><span class="s s-ink" data-en="ADULTHOOD ISN'T.">YETİŞKİNLİK DEĞİL.</span></h1>
+    <p class="lead" data-en="An octopus at the laundromat, a red bathtub on the street. Small moments of everyday life, a little absurd.">Çamaşırhanede bir ahtapot, sokakta kırmızı bir küvet. Gündelik hayatın küçük anları, biraz absürt.</p>
+    <div class="row"><a class="btn" href="/paylasimlar.html" data-en="See the posts">Paylaşımlara bak</a><a class="btn btn-mustard" href="#studio" data-en="Make your cover">Kendi kapağını yap</a></div>
+  </div>
+  <div class="ig-feed" data-ig="3" aria-label="Instagram'dan son gönderiler" data-en-label="Latest posts from Instagram"></div>
+  <p class="hint" data-en="Objects are loose. Grab one and throw it.">Objeler serbest. Birini tut, fırlat.</p>
 </section>
+
+<div class="ticker" aria-hidden="true"><div class="ticker-track" data-marquee>
+  <span>Motivasyon otobüs değil <b>●</b> Plan yok, en iyi plan bu <b>●</b> Çayı üç kez ısıttın <b>●</b> Araba nerede? <b>●</b> Anahtar kilitte, girmedin <b>●</b> </span>
+  <span>Motivasyon otobüs değil <b>●</b> Plan yok, en iyi plan bu <b>●</b> Çayı üç kez ısıttın <b>●</b> Araba nerede? <b>●</b> Anahtar kilitte, girmedin <b>●</b> </span>
+</div></div>
+
 <section class="band band-cream">
-  <p class="kicker dark" data-en="What we do">Ne yapıyoruz</p>
-  <h2><span class="s s-mustard" data-en="A MOMENT EVERYONE KNOWS.">HERKESİN YAŞADIĞI AN.</span><span class="s s-ink in" data-en="PLUS ONE ABSURD OBJECT.">BİR DE ABSÜRT OBJE.</span></h2>
-  <p class="body" data-en="We tell the small, familiar moments of adult life through absurd but realistic scenes. Everyday life, not the news. We don't lecture or give pep talks; we just try to make you say &quot;that's me.&quot;">Yetişkin hayatının küçük, tanıdık anlarını absürt ama gerçekçi sahnelerle anlatıyoruz. Gündem değil, gündelik hayat. Ders vermiyoruz, motivasyon konuşması yapmıyoruz; sadece "bu benim" dedirtmeye çalışıyoruz.</p>
-  <ul class="three">
-    <li><b>1</b><h3 data-en="THAT'S ME.">BU BENİM.</h3><p data-en="You see a moment from your own day.">Kendi gününden bir anı görüyorsun.</p></li>
-    <li><b>2</b><h3 data-en="SAVE.">KAYDET.</h3><p data-en="A small reminder you want to come back to.">Sonra dönmek istediğin küçük bir hatırlatma.</p></li>
-    <li><b>3</b><h3 data-en="SEND.">GÖNDER.</h3><p data-en="You send it to a friend with &quot;this is so you.&quot;">"Bu tam sen" diyerek bir arkadaşına yolluyorsun.</p></li>
+  <p class="kicker dark" data-reveal data-en="What we do">Ne yapıyoruz</p>
+  <h2 data-reveal="1"><span class="s s-mustard" data-en="A MOMENT EVERYONE KNOWS.">HERKESİN YAŞADIĞI AN.</span><span class="s s-ink in" data-en="PLUS ONE ABSURD OBJECT.">BİR DE ABSÜRT OBJE.</span></h2>
+  <p class="body" data-reveal="2" data-en="We tell the small, familiar moments of adult life through absurd but realistic scenes. Everyday life, not the news. No lectures, no pep talks; we just try to make you say &quot;that's me.&quot;">Yetişkin hayatının küçük, tanıdık anlarını absürt ama gerçekçi sahnelerle anlatıyoruz. Gündem değil, gündelik hayat. Ders vermiyoruz, motivasyon konuşması yapmıyoruz; sadece "bu benim" dedirtmeye çalışıyoruz.</p>
+  <ul class="react">
+    <li data-tilt data-reveal="1"><b>1</b><h3 data-en="THAT'S ME.">BU BENİM.</h3><p data-en="You see a moment from your own day.">Kendi gününden bir anı görüyorsun.</p></li>
+    <li data-tilt data-reveal="2"><b>2</b><h3 data-en="SAVE.">KAYDET.</h3><p data-en="A small reminder you want to come back to.">Sonra dönmek istediğin küçük bir hatırlatma.</p></li>
+    <li data-tilt data-reveal="3"><b>3</b><h3 data-en="SEND.">GÖNDER.</h3><p data-en="You send it to a friend with &quot;this is so you.&quot;">"Bu tam sen" diyerek bir arkadaşına yolluyorsun.</p></li>
   </ul>
+</section>
+
+<section class="studio" id="studio">
+  <p class="kicker light" data-reveal data-en="Free tool">Ücretsiz araç</p>
+  <h2 data-reveal="1"><span class="s s-mustard" data-en="MAKE YOUR OWN COVER.">KENDİ KAPAĞINI YAP.</span><span class="s s-cream in" data-en="DRAG, DOWNLOAD, SHARE.">SÜRÜKLE, İNDİR, PAYLAŞ.</span></h2>
+  <p class="lead" data-reveal="2" data-en="Write your own small moment in our torn-strip style. Drag the strips, pick a photo, download a 1080x1350 post. Your photo never leaves your browser.">Kendi küçük anını bizim yırtık şerit stilimizle yaz. Şeritleri sürükle, fotoğraf seç, 1080x1350 gönderi olarak indir. Fotoğrafın tarayıcından hiç çıkmaz.</p>
+  <div class="studio-grid">
+    <div class="controls">
+      <label><span data-en="Kicker: time, place or situation">Kicker: zaman, yer ya da durum</span><input id="s-kick" type="text" maxlength="48" value="Pazar akşamı, saat 21:40."></label>
+      <label><span data-en="Line 1">1. satır</span><input id="s-l1" type="text" maxlength="22" value="Çayı üç kez"></label>
+      <label><span data-en="Line 2">2. satır</span><input id="s-l2" type="text" maxlength="22" value="ısıttın."></label>
+      <label><span data-en="Background">Zemin</span><div class="swatches"></div></label>
+      <label><span data-en="Strip colors">Şerit renkleri</span><div class="row pairs"></div></label>
+      <div class="row">
+        <label class="chip" style="flex-direction:row;cursor:pointer"><input id="s-photo" type="file" accept="image/*" hidden><span data-en="Choose a photo">Fotoğraf seç</span></label>
+        <label class="chip" style="flex-direction:row;gap:.4rem;cursor:pointer"><input id="s-swipe" type="checkbox" checked><span data-en="Swipe &gt;">Kaydır &gt;</span></label>
+        <button type="button" class="chip" id="s-random" data-en="Give me an idea">Bana fikir ver</button>
+      </div>
+      <p class="kicker light" style="margin-top:.6rem" data-en="Before you post">Paylaşmadan önce</p>
+      <ul class="checks">
+        <li data-check="two" data-en="Headline is 2 lines">Başlık 2 satır</li>
+        <li data-check="words" data-en="2 to 7 words in total">Toplam 2-7 kelime</li>
+        <li data-check="kick" data-en="Kicker ends with a period or colon">Kicker nokta ya da iki nokta ile bitiyor</li>
+        <li data-check="colors" data-en="At most two accent colors">En fazla iki vurgu rengi</li>
+        <li data-check="dot" data-en="Turkish dotted İ in capitals">Büyük harfte noktalı İ</li>
+      </ul>
+    </div>
+    <div class="cover-wrap">
+      <div class="cover" data-cursor="ŞERİDİ TAŞI" data-cursor-en="MOVE STRIP">
+        <div class="piece c-kick"></div>
+        <div class="piece c-line c-l1"></div>
+        <div class="piece c-line c-l2"></div>
+        <span class="c-tag">@gayetbasit</span><span class="c-swipe" data-en="Swipe &gt;">Kaydır &gt;</span>
+      </div>
+      <div class="actions"><button type="button" class="btn btn-mustard" id="s-download" data-en="Download PNG">PNG indir</button><a class="btn btn-ghost" href="https://instagram.com/gayetbasit" rel="noopener" data-en="Tag @gayetbasit">@gayetbasit'i etiketle</a></div>
+    </div>
+  </div>
+</section>
+
+<section class="band band-teal">
+  <p class="kicker dark" data-reveal data-en="Every Friday">Her Cuma</p>
+  <h2 data-reveal="1"><span class="s s-cream" data-en="HOW DID WE MAKE IT?">NASIL YAPTIK?</span><span class="s s-ink in" data-en="IT'S ALL ON THE BLOG.">HEPSİ BLOGDA.</span></h2>
+  <p class="body" data-reveal="2" data-en="Prompts, broken tries, time and cost of every episode. Open, every week.">Her bölümün promptu, bozuk çıkan denemeleri, süresi ve maliyeti. Açık, her hafta.</p>
+  <a class="btn" href="/blog/" data-reveal="3" data-en="Read the blog">Bloga git</a>
 </section>
 </main>
 <footer>
   <span class="s s-cream sm">GAYET</span><span class="s s-ink sm">BASİT</span>
   <p>@gayetbasit · © 2026 · gayetbasit.com</p>
 </footer>
-<script src="/feed.js?v=3" defer></script>
+<script src="/feed.js?v=4" defer></script>
+<script src="/fx.js?v=1" defer></script>
+<script src="/studio.js?v=1" defer></script>
 <script src="/i18n.js?v=1" defer></script>
 </body>
 </html>

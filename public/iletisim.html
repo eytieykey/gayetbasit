@@ -10,11 +10,12 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://gayetbasit.com/iletisim.html">
 <meta name="theme-color" content="#E8682C">
-<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600&family=Archivo+Black&family=Crimson+Text:ital,wght@1,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2">
+<link rel="stylesheet" href="/styles.css?v=3">
+<link rel="stylesheet" href="/fx.css?v=1">
 </head>
 <body>
 <header class="top">
@@ -22,9 +23,16 @@
   <div class="top-right"><nav><a href="/" data-en="Home">Ana sayfa</a><a href="/paylasimlar.html" data-en="Posts">Paylaşımlar</a><a href="/blog/" data-en="Blog">Blog</a><a href="/iletisim.html" aria-current="page" data-en="Contact">İletişim</a></nav><div class="lang" role="group" aria-label="Dil / Language"><button type="button" data-set-lang="tr" lang="tr">TR</button><button type="button" data-set-lang="en" lang="en">EN</button></div></div>
 </header>
 <main>
-<section class="hero small">
+<section class="stage" data-scene style="min-height:70svh;grid-template-columns:1fr">
+  <div class="scene" aria-hidden="true">
+    <div class="obj" data-depth="1.4" data-rot="10" data-cursor="SÜRÜKLE" data-cursor-en="DRAG" style="--w:150px;left:70%;top:18%"><img src="/assets/obj/otomat.svg" alt=""></div>
+    <div class="obj" data-depth="2.2" data-rot="-20" data-cursor="SÜRÜKLE" data-cursor-en="DRAG" style="--w:120px;left:56%;top:70%"><img src="/assets/obj/anahtar.svg" alt=""></div>
+    <div class="obj" data-depth="1" data-rot="4" data-cursor="YAVAŞ" data-cursor-en="SLOW" style="--w:140px;left:84%;top:72%"><img src="/assets/obj/salyangoz.svg" alt=""></div>
+  </div>
+  <div class="hero-text">
   <p class="kicker" data-en="We're one message away">Bir mesaj uzağındayız</p>
   <h1><span class="s s-cream" data-en="CONTACT.">İLETİŞİM.</span><span class="s s-ink" data-en="WRITE, WE READ.">YAZ, OKURUZ.</span></h1>
+  </div>
 </section>
 <section class="band band-ink">
   <p class="body light" data-en="For posts, collaborations or just to say &quot;this is so you,&quot; the fastest way is an Instagram message.">Paylaşımlar, iş birlikleri ya da sadece "bu tam sen" demek için en hızlı yol Instagram mesajı.</p>
@@ -36,5 +44,6 @@
   <p>@gayetbasit · © 2026 · gayetbasit.com</p>
 </footer>
 <script src="/i18n.js?v=1" defer></script>
+<script src="/fx.js?v=1" defer></script>
 </body>
 </html>

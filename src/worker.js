@@ -21,7 +21,7 @@ export { PanelStore };
 const API = "https://graph.facebook.com/v21.0";
 const FIELDS = "id,media_type,media_url,thumbnail_url,permalink,caption,timestamp";
 
-async function loadFeed(env) {
+async function loadFeed(env, n = 3) {
   if (!env.IG_TOKEN) throw new Error("IG_TOKEN tanımlı değil");
   const url = `${API}/${env.IG_USER_ID}/media?fields=${FIELDS}&limit=30&access_token=${encodeURIComponent(env.IG_TOKEN)}`;
   const res = await fetch(url);
@@ -45,17 +45,18 @@ async function loadFeed(env) {
       caption: (m.caption || "").split("\n")[0].slice(0, 120),
     }))
     .filter((m) => m.image)
-    .slice(0, 3);
+    .slice(0, n);
 }
 
 async function instagram(request, env, ctx) {
   const url = new URL(request.url);
   const cache = caches.default;
-  const key = new Request(url.origin + "/api/instagram?v=2&p=" + encodeURIComponent(env.PINNED_IDS || ""));
+  const n = url.searchParams.get("n") === "12" ? 12 : 3; // ana sayfa 3, Paylaşımlar 12
+  const key = new Request(url.origin + "/api/instagram?v=3&n=" + n + "&p=" + encodeURIComponent(env.PINNED_IDS || ""));
   const hit = await cache.match(key);
   if (hit) return hit;
   try {
-    const body = JSON.stringify({ posts: await loadFeed(env) });
+    const body = JSON.stringify({ posts: await loadFeed(env, n) });
     const res = new Response(body, {
       headers: { "content-type": "application/json", "cache-control": "public, max-age=300, s-maxage=3600" },
     });
