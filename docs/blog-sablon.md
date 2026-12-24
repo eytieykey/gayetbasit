@@ -1,6 +1,6 @@
 # Haftalık blog yazısı şablonu (her Cuma)
 
-Dosya: `public/blog/<kisa-ad>.html`. En kolayı `yavas-nasil-dogdu.html` dosyasını kopyalayıp içini değiştirmek.
+Dosya: `public/blog/<kisa-ad>.html`. En kolayı `docs/blog-ornek-yazi.html` dosyasını `public/blog/` altına kopyalayıp içini değiştirmek.
 Sonra `public/blog/index.html` listesine yeni kartı en üste ekle, "Sıradaki yazılar"dan o satırı sil, `sitemap.xml`'e adresi ekle.
 
 ## Yazım kuralları
