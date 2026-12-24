@@ -163,3 +163,29 @@
     requestAnimationFrame(loop);
   }
 })();
+
+// Film: kaydırma ilerlemesi videonun zamanını sürer (tek plan, tüm kareler anahtar kare).
+(() => {
+  const sec = document.querySelector("[data-film]");
+  if (!sec) return;
+  const v = sec.querySelector("video"), beats = [...sec.querySelectorAll(".film-beat")];
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce) { v.loop = true; v.play().catch(() => {}); return; }
+  let target = 0, shown = 0, ready = false;
+  v.addEventListener("loadedmetadata", () => { ready = true; });
+  // iOS videoyu ancak bir kez oynatılınca sarmaya izin verir.
+  const unlock = () => { v.play().then(() => v.pause()).catch(() => {}); removeEventListener("touchstart", unlock); };
+  addEventListener("touchstart", unlock, { passive: true });
+  const tick = () => {
+    const r = sec.getBoundingClientRect(), total = r.height - innerHeight;
+    target = Math.max(0, Math.min(1, -r.top / total));
+    shown += (target - shown) * 0.12;
+    sec.style.setProperty("--fp", shown.toFixed(4));
+    if (ready && v.duration && Math.abs(v.currentTime - shown * v.duration) > 0.03) v.currentTime = shown * (v.duration - 0.05);
+    let active = -1;
+    beats.forEach((b, i) => { if (shown >= Number(b.dataset.at)) active = i; });
+    beats.forEach((b, i) => b.classList.toggle("on", i === active && r.top < innerHeight * 0.5 && r.bottom > innerHeight));
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+})();
