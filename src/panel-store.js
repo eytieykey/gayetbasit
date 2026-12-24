@@ -2,7 +2,10 @@
 // Kayıtlar "items" tablosunda (tür + JSON), kapak görselleri "images" tablosunda tutulur.
 import { DurableObject } from "cloudflare:workers";
 
-const KINDS = new Set(["post", "idea", "lib", "link", "lead", "note", "month", "settings", "cnote", "dm", "proposal"]);
+const KINDS = new Set(["post", "idea", "lib", "link", "lead", "note", "month", "settings", "cnote", "dm", "proposal", "asset", "prod", "block", "pstate"]);
+// Üretim paneli: içerik (asset, prod, block) Claude'dan gelir, Atakan'ın işaretleri ayrı "pstate" kaydında durur.
+// Böylece içerik yenilenince onun işaretleri, sonuçları ve düzenlemeleri kaybolmaz.
+const PRODUCTION = new Set(["asset", "prod", "block"]);
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_JSON = 200 * 1024;
 const MAX_IMG = 1536 * 1024;
@@ -22,8 +25,9 @@ export class PanelStore extends DurableObject {
       id TEXT PRIMARY KEY, type TEXT NOT NULL, bytes BLOB NOT NULL, updated INTEGER NOT NULL)`);
   }
 
-  allItems() {
-    return this.sql.exec("SELECT id, kind, data, updated FROM items ORDER BY updated").toArray()
+  allItems(lite = false) {
+    const where = lite ? "WHERE kind NOT IN ('asset', 'prod', 'block')" : "";
+    return this.sql.exec(`SELECT id, kind, data, updated FROM items ${where} ORDER BY updated`).toArray()
       .map((r) => ({ id: r.id, kind: r.kind, data: JSON.parse(r.data), updated: r.updated }));
   }
 
@@ -40,14 +44,41 @@ export class PanelStore extends DurableObject {
     return updated;
   }
 
+  // Claude'un bıraktığı üretim paketi. Üretim içeriği yenilenir; gönderiler yalnız yoksa eklenir
+  // ve her zaman "onay bekliyor" olarak açılır. Var olan gönderiye, karara ya da işarete dokunmaz.
+  bulkProduction(body) {
+    const out = { imported: 0, skipped: 0 };
+    const kindOf = (id) => this.sql.exec("SELECT kind FROM items WHERE id = ?", id).toArray()[0]?.kind;
+    this.ctx.storage.transactionSync(() => {
+      for (const it of Array.isArray(body.items) ? body.items : []) {
+        const id = String(it?.id || ""); const kind = String(it?.kind || "");
+        const data = it?.data;
+        if (!ID_RE.test(id) || !data || typeof data !== "object" || Array.isArray(data)) { out.skipped++; continue; }
+        const cur = kindOf(id);
+        if (PRODUCTION.has(kind) && (!cur || cur === kind)) { this.putItem(id, kind, data); out.imported++; }
+        else if (kind === "post" && !cur) {
+          const stage = ["fikir", "metin", "cekilecek", "kurguda", "hazir"].includes(data.stage) ? data.stage : "fikir";
+          this.putItem(id, "post", { ...data, stage, decision: "bekliyor", approval: true, stageBy: "claude", stageAt: Date.now() });
+          out.imported++;
+        } else out.skipped++;
+      }
+      for (const id of Array.isArray(body.remove) ? body.remove : []) {
+        if (ID_RE.test(String(id)) && PRODUCTION.has(kindOf(String(id)))) this.sql.exec("DELETE FROM items WHERE id = ?", String(id));
+      }
+    });
+    return out;
+  }
+
   async fetch(request) {
     const url = new URL(request.url);
     const parts = url.pathname.replace(/^\/api\/panel\//, "").split("/");
     const [section, id] = parts;
     try {
       if (section === "data" && request.method === "GET") {
-        return json({ items: this.allItems() });
+        return json({ items: this.allItems(url.searchParams.get("lite") === "1") });
       }
+
+      if (section === "production" && request.method === "POST") return json(this.bulkProduction(await request.json()));
 
       if (section === "items" && id) {
         if (!ID_RE.test(id)) return json({ error: "id" }, 400);
